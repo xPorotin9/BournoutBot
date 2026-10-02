@@ -1,0 +1,168 @@
+"""Fase 8 - webhook de WhatsApp (HU-01).
+
+Dos cosas se cuidan aqui por encima de todo:
+
+- El POST responde 200 rapido y procesa despues. Meta corta a los pocos
+  segundos y reintenta si no recibe el 200 a tiempo.
+- Ningun payload raro puede devolver un 500, porque Meta reintentaria el mismo
+  mensaje en bucle.
+"""
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app import deps
+from app.config import Settings
+from app.fallback import NO_ES_TEXTO
+from app.llm.fake import FakeLLM
+from app.main import app
+from app.storage.db import make_engine, make_session_factory
+from tests.whatsapp.test_payloads import PAYLOAD_ESTADO, PAYLOAD_IMAGEN, PAYLOAD_TEXTO
+
+VERIFY_TOKEN = "token-de-verificacion"
+
+
+class WhatsAppFalso:
+    def __init__(self):
+        self.enviados: list[tuple[str, str]] = []
+
+    async def send_text(self, to: str, texto: str) -> None:
+        self.enviados.append((to, texto))
+
+
+@pytest.fixture()
+def config():
+    return Settings(
+        _env_file=None,
+        whatsapp_verify_token=VERIFY_TOKEN,
+        history_turns=5,
+        contacto_psicologia_univ="Bienestar ULS, anexo 204",
+    )
+
+
+@pytest.fixture()
+def wa():
+    return WhatsAppFalso()
+
+
+@pytest.fixture()
+def llm():
+    return FakeLLM()
+
+
+@pytest.fixture()
+def client(config, wa, llm):
+    engine = make_engine("sqlite:///:memory:")
+    factory = make_session_factory(engine)
+
+    app.dependency_overrides[deps.get_settings_dep] = lambda: config
+    app.dependency_overrides[deps.get_session_factory] = lambda: factory
+    app.dependency_overrides[deps.get_llm] = lambda: llm
+    app.dependency_overrides[deps.get_whatsapp_client] = lambda: wa
+
+    with TestClient(app) as c:
+        yield c
+
+    app.dependency_overrides.clear()
+    engine.dispose()
+
+
+# --- GET /webhook: verificacion de Meta ------------------------------------
+
+
+def test_meta_verifica_el_webhook_y_recibe_el_challenge_de_vuelta(client):
+    r = client.get(
+        "/webhook",
+        params={
+            "hub.mode": "subscribe",
+            "hub.verify_token": VERIFY_TOKEN,
+            "hub.challenge": "1158201444",
+        },
+    )
+
+    assert r.status_code == 200
+    assert r.text == "1158201444"
+
+
+def test_un_token_de_verificacion_equivocado_recibe_403(client):
+    r = client.get(
+        "/webhook",
+        params={
+            "hub.mode": "subscribe",
+            "hub.verify_token": "token-falso",
+            "hub.challenge": "1158201444",
+        },
+    )
+
+    assert r.status_code == 403
+
+
+def test_un_modo_distinto_de_subscribe_tambien_recibe_403(client):
+    r = client.get(
+        "/webhook",
+        params={
+            "hub.mode": "unsubscribe",
+            "hub.verify_token": VERIFY_TOKEN,
+            "hub.challenge": "1",
+        },
+    )
+
+    assert r.status_code == 403
+
+
+# --- POST /webhook: mensajes entrantes -------------------------------------
+
+
+def test_un_mensaje_de_texto_recibe_la_respuesta_del_chatbot(client, wa):
+    r = client.post("/webhook", json=PAYLOAD_TEXTO)
+
+    assert r.status_code == 200
+    assert len(wa.enviados) == 1
+    destino, texto = wa.enviados[0]
+    assert destino == "51987654321"
+    # Usuario nuevo: lo primero que recibe es la presentacion (HU-17).
+    assert "inteligencia artificial" in texto
+
+
+def test_hu01_un_mensaje_que_no_es_texto_recibe_el_aviso(client, wa):
+    r = client.post("/webhook", json=PAYLOAD_IMAGEN)
+
+    assert r.status_code == 200
+    assert wa.enviados == [("51987654321", NO_ES_TEXTO)]
+
+
+def test_un_aviso_de_entrega_no_genera_ninguna_respuesta(client, wa):
+    r = client.post("/webhook", json=PAYLOAD_ESTADO)
+
+    assert r.status_code == 200
+    assert wa.enviados == []
+
+
+@pytest.mark.parametrize("basura", [{}, {"entry": None}, {"entry": [{"changes": "no"}]}, []])
+def test_un_payload_raro_responde_200_y_no_revienta(client, wa, basura):
+    r = client.post("/webhook", json=basura)
+
+    assert r.status_code == 200
+    assert wa.enviados == []
+
+
+def test_meta_reintenta_el_mismo_mensaje_y_no_se_responde_dos_veces(client, wa):
+    """Meta reenvia el webhook si cree que no llego. El id del mensaje lo delata."""
+    client.post("/webhook", json=PAYLOAD_TEXTO)
+    client.post("/webhook", json=PAYLOAD_TEXTO)
+
+    assert len(wa.enviados) == 1
+
+
+def test_el_numero_no_se_guarda_en_claro_en_la_base(client, wa, config):
+    from app.privacy import hash_wa_number
+    from app.storage.models import User
+
+    client.post("/webhook", json=PAYLOAD_TEXTO)
+
+    factory = app.dependency_overrides[deps.get_session_factory]()
+    with factory() as session:
+        guardados = [u.wa_hash for u in session.query(User).all()]
+
+    assert "51987654321" not in guardados
+    assert hash_wa_number("51987654321", config.privacy_salt) in guardados

@@ -1,1 +1,183 @@
-# BournoutBot
+# Chatbot de apoyo emocional y organización de tareas
+
+Chatbot de WhatsApp para estudiantes de la Universidad La Salle de Arequipa.
+Combina acompañamiento emocional con organización de tareas en Google Calendar.
+Proyecto de tesis de José Carlos Machaca Vera.
+
+## Estructura del repositorio
+
+```
+app/                      código del chatbot
+  emotional/              clasificador emocional, respuesta empática, crisis
+  onboarding/             presentación, privacidad y consentimiento
+  llm/                    interfaz LLMProvider y proveedor DeepSeek
+  storage/                modelos y acceso a datos (SQLAlchemy)
+  whatsapp/               webhook y cliente de la Cloud API
+tests/                    pruebas automatizadas (pytest), mismo orden que app/
+docs/
+  sprints/                entregables de cada sprint
+.github/workflows/ci.yml  integración continua: Ruff + pytest en cada push
+```
+
+## Estado
+
+| Sprint | Alcance | Estado |
+|---|---|---|
+| 1 | Arquitectura y webhook | webhook implementado en el Sprint 2 |
+| 2 | Módulo de apoyo emocional | **completo** — fases 0 a 8 |
+| 3 | Extracción de tareas y Google Calendar | pendiente |
+| 4 | Integración de los tres módulos, recordatorios | pendiente |
+
+Historias cerradas: HU-01, HU-02, HU-03, HU-04, HU-05, HU-06, HU-07, HU-16, HU-17.
+Casos de prueba PU-01 a PU-14 cubiertos.
+
+## Puesta en marcha
+
+```bash
+python -m venv .venv
+.venv\Scripts\activate
+pip install -e ".[dev]"
+copy .env.example .env
+```
+
+Luego llena el `.env`. Lo mínimo para conversar por consola es `LLM_API_KEY`.
+
+```bash
+python -m app.cli
+```
+
+Dentro del chat: `/reset` borra tu usuario y vuelve a empezar desde el
+onboarding, `/salir` termina.
+
+## Ejecutarlo en Visual Studio Code
+
+1. **Archivo → Abrir carpeta…** y elige la carpeta del proyecto.
+2. Instala la extensión **Python** de Microsoft si VS Code la sugiere.
+3. Abre una terminal (**Terminal → Nueva terminal**) y corre los comandos de
+   *Puesta en marcha* de arriba.
+4. `Ctrl+Shift+P` → **Python: Select Interpreter** → elige el que dice `.venv`.
+
+Para ver los resultados de las pruebas:
+
+- En la terminal: `pytest -v` muestra cada prueba con `PASSED` o `FAILED`, y
+  `pytest --cov=app --cov-report=html` genera un reporte de cobertura en
+  `htmlcov/index.html` que se abre en el navegador.
+- En la interfaz: el ícono del matraz (**Testing**) de la barra lateral. La
+  primera vez pide configurar: elige **pytest** y la carpeta `tests`. Ahí se ve
+  el árbol de pruebas y se pueden correr una por una.
+
+Para conversar con el bot sin WhatsApp: `python -m app.cli` (necesita
+`LLM_API_KEY` en el `.env`).
+
+## Configuración
+
+### Proveedor de LLM
+
+Por defecto DeepSeek, que expone una API compatible con la de OpenAI. La clave
+se saca en <https://platform.deepseek.com>.
+
+```
+LLM_API_KEY=sk-...
+LLM_BASE_URL=https://api.deepseek.com
+LLM_MODEL=deepseek-flash
+```
+
+Cambiar de proveedor (RNF-0007) es cambiar esas tres líneas. Para OpenAI:
+
+```
+LLM_BASE_URL=https://api.openai.com/v1
+LLM_MODEL=gpt-4o-mini
+```
+
+Ningún módulo importa el SDK: todos hablan con la interfaz `LLMProvider`
+(`app/llm/base.py`). La única clase que toca el SDK es `DeepSeekProvider`.
+
+### Base de datos
+
+En desarrollo, SQLite local; no hay nada que instalar.
+
+```
+DATABASE_URL=sqlite:///./chatbot.db
+```
+
+Para el piloto, Supabase. En el panel: **Project Settings → Database →
+Connection string → Session pooler**, y reemplaza el prefijo `postgresql://`
+por `postgresql+psycopg://`:
+
+```
+DATABASE_URL=postgresql+psycopg://postgres.<ref>:<password>@aws-0-<region>.pooler.supabase.com:5432/postgres
+```
+
+Hay que instalar el driver: `pip install -e ".[postgres]"`.
+
+Se usa el *pooler* y no la conexión directa porque la directa de Supabase es
+solo IPv6 salvo que se pague el add-on de IPv4.
+
+### WhatsApp Cloud API
+
+```
+WHATSAPP_TOKEN=
+WHATSAPP_PHONE_ID=
+WHATSAPP_VERIFY_TOKEN=lo-que-quieras-mientras-coincida-con-Meta
+```
+
+```bash
+uvicorn app.main:app --reload
+ngrok http 8000
+```
+
+La URL de ngrok más `/webhook` va en Meta for Developers, con el mismo
+`WHATSAPP_VERIFY_TOKEN`. Meta hace un `GET /webhook` para verificar y a partir
+de ahí manda los mensajes por `POST`.
+
+**Un número registrado en la Cloud API no puede estar al mismo tiempo en la app
+de WhatsApp ni en WhatsApp Business.** Para desarrollo alcanza el número de
+prueba que da Meta (habla con hasta 5 destinatarios que registres a mano). Para
+el piloto con ~30 participantes hace falta un chip aparte.
+
+## Desarrollo
+
+```bash
+pytest                                  # toda la suite
+pytest --cov=app/emotional --cov=app/onboarding --cov-report=term-missing
+ruff check . && ruff format --check .
+```
+
+Ninguna prueba llama a la API real: usan `FakeLLM` (`app/llm/fake.py`), que
+devuelve respuestas encoladas y sabe simular timeouts y caídas.
+
+## Arquitectura
+
+```
+mensaje de WhatsApp
+      |
+  app/main.py          responde 200 y procesa en segundo plano
+      |
+  app/router.py
+      |- onboarding    HU-17 -> HU-16 -> HU-03; sin consentimiento no se guarda nada
+      |- crisis        HU-07; filtro local primero, LLM después
+      |- fuera de alcance   provisional, HU-14 lo cierra en el Sprint 4
+      |- clasificador  HU-04
+      |- responder     HU-05, HU-06; usa los últimos N mensajes
+      |
+  app/whatsapp/client.py     envía la respuesta
+```
+
+## Privacidad (RNF-0003, Ley N.º 29733)
+
+- El número de WhatsApp nunca se guarda en claro: se guarda su hash con salt.
+- De un episodio de crisis se registra usuario, fecha y tipo de señal. Nunca el
+  texto del mensaje, ni en `crisis_events` ni en `messages`.
+- Antes del consentimiento no se archiva ningún mensaje.
+- En los logs los usuarios aparecen por hash recortado.
+
+## Pendiente antes del piloto
+
+- [ ] Que el asesor valide el texto del protocolo de crisis
+      (`app/emotional/crisis.py`, función `mensaje_derivacion`).
+- [ ] Confirmar el dato real del servicio psicológico de la universidad
+      (`CONTACTO_PSICOLOGIA_UNIV`).
+- [ ] Que el asesor y el comité de ética validen el texto del consentimiento
+      (`app/onboarding/messages.py`).
+- [ ] Definir `PRIVACY_SALT` definitivo y no volver a cambiarlo.
+- [ ] Conseguir el número dedicado de WhatsApp.
