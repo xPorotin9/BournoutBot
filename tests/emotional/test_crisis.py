@@ -70,6 +70,13 @@ def test_pu06_el_mensaje_de_derivacion_trae_los_tres_contactos():
     assert "Bienestar Universitario ULS, oficina 204" in texto
 
 
+def test_el_mensaje_de_derivacion_usa_lenguaje_neutro():
+    texto = crisis.mensaje_derivacion("Bienestar Universitario ULS")
+
+    assert "solo" not in texto
+    assert "sola" not in texto
+
+
 # --- PU-07 -----------------------------------------------------------------
 
 

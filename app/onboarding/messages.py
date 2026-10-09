@@ -11,7 +11,7 @@ piloto; lo que hay aqui es la version de trabajo.
 PRESENTACION = (
     "Hola 👋 Soy un chatbot con inteligencia artificial: no soy una persona, "
     "aunque te escriba como si lo fuera.\n\n"
-    "Estoy para acompañarte cuando los estudios te tengan cargado y para ayudarte "
+    "Estoy para acompañarte cuando los estudios te pesen y para ayudarte "
     "a ordenar tus tareas y fechas.\n\n"
     "Ojo con algo importante: no reemplazo a un psicólogo ni a ningún profesional "
     "de salud mental. Si veo que la estás pasando mal, te paso los contactos de ayuda.\n\n"

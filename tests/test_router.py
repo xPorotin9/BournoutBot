@@ -12,7 +12,7 @@ import pytest
 
 from app import router
 from app.config import Settings
-from app.fallback import FUERA_DE_ALCANCE, SIN_TEXTO
+from app.fallback import FUERA_DE_ALCANCE, SIN_TEXTO, parece_fuera_de_alcance
 from app.llm.fake import FakeLLM
 from app.storage import repo
 from app.storage.models import EstadoOnboarding
@@ -152,7 +152,14 @@ async def test_el_responder_recibe_solo_los_ultimos_n_del_historial(session, con
 
 @pytest.mark.parametrize(
     "texto",
-    ["resuelve este ejercicio de calculo", "hazme la tarea de fisica", "cuanto es 245 por 13"],
+    [
+        "resuelve este ejercicio de calculo",
+        "hazme la tarea de fisica",
+        "cuanto es 245 por 13",
+        "quisiera resolver un ejercicio de derivadas",
+        "ayudame a resolver esta integral",
+        "necesito resolver unos problemas de fisica",
+    ],
 )
 async def test_un_pedido_fuera_de_alcance_recibe_el_mensaje_de_repliegue(session, config, texto):
     _usuario_con_consentimiento(session)
@@ -174,6 +181,23 @@ async def test_un_mensaje_emocional_no_se_confunde_con_uno_fuera_de_alcance(sess
 
     assert r.fuera_de_alcance is False
     assert r.texto == "Suena a que estas al limite."
+
+
+@pytest.mark.parametrize(
+    "texto",
+    [
+        "no se como resolver mis problemas",
+        "quiero resolver lo que siento",
+        "no puedo resolver nada",
+    ],
+)
+def test_resolver_sin_objeto_academico_no_es_fuera_de_alcance(texto):
+    assert parece_fuera_de_alcance(texto) is False
+
+
+def test_el_mensaje_fuera_de_alcance_orienta_a_otros_recursos():
+    assert "Khan Academy" in FUERA_DE_ALCANCE
+    assert "docente" in FUERA_DE_ALCANCE
 
 
 # --- casos de borde --------------------------------------------------------
