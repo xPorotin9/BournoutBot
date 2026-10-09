@@ -10,7 +10,7 @@ Proyecto de tesis de José Carlos Machaca Vera.
 app/                      código del chatbot
   emotional/              clasificador emocional, respuesta empática, crisis
   onboarding/             presentación, privacidad y consentimiento
-  llm/                    interfaz LLMProvider y proveedor DeepSeek
+  llm/                    interfaz LLMProvider y proveedor compatible con OpenAI
   storage/                modelos y acceso a datos (SQLAlchemy)
   whatsapp/               webhook y cliente de la Cloud API
 tests/                    pruebas automatizadas (pytest), mismo orden que app/
@@ -73,8 +73,26 @@ Para conversar con el bot sin WhatsApp: `python -m app.cli` (necesita
 
 ### Proveedor de LLM
 
-Por defecto DeepSeek, que expone una API compatible con la de OpenAI. La clave
-se saca en <https://platform.deepseek.com>.
+Sirve cualquier proveedor con API compatible con la de OpenAI. Cambiar de
+proveedor (RNF-0007) es cambiar tres líneas del `.env`, sin tocar el código.
+
+**Groq (gratis, recomendado para desarrollo).** No pide tarjeta y no usa las
+conversaciones para entrenar sus modelos. La clave se crea en
+<https://console.groq.com/keys> y empieza con `gsk_`.
+
+```
+LLM_API_KEY=gsk_...
+LLM_BASE_URL=https://api.groq.com/openai/v1
+LLM_MODEL=openai/gpt-oss-120b
+```
+
+Groq retira modelos con frecuencia. Si el bot responde siempre con el mensaje
+de "no puedo responderte bien", revisa que el modelo siga en
+<https://console.groq.com/docs/models>.
+
+**DeepSeek (de pago).** Es prepago: sin saldo, la API responde `402
+Insufficient Balance`. La clave se saca en <https://platform.deepseek.com> y
+empieza con `sk-`.
 
 ```
 LLM_API_KEY=sk-...
@@ -82,12 +100,8 @@ LLM_BASE_URL=https://api.deepseek.com
 LLM_MODEL=deepseek-flash
 ```
 
-Cambiar de proveedor (RNF-0007) es cambiar esas tres líneas. Para OpenAI:
-
-```
-LLM_BASE_URL=https://api.openai.com/v1
-LLM_MODEL=gpt-4o-mini
-```
+Al pegar la clave, cuida que la línea quede `LLM_API_KEY=clave` una sola vez,
+sin comillas ni espacios.
 
 Ningún módulo importa el SDK: todos hablan con la interfaz `LLMProvider`
 (`app/llm/base.py`). La única clase que toca el SDK es `DeepSeekProvider`.
