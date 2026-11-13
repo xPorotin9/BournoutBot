@@ -102,6 +102,14 @@ def test_si_google_rechaza_el_codigo_se_avisa_y_no_se_guarda_nada(client, cal, f
     assert _token_guardado(factory) is None
 
 
+def test_si_falla_el_canje_el_log_dice_por_que(client, cal, state, caplog):
+    cal.fallar_con_error()
+
+    client.get("/oauth/google/callback", params={"code": "X", "state": state})
+
+    assert "calendario caido (simulado)" in caplog.text
+
+
 def test_el_callback_sin_codigo_ni_error_es_una_peticion_invalida(client, state):
     r = client.get("/oauth/google/callback", params={"state": state})
 

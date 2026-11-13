@@ -80,12 +80,15 @@ class GoogleCalendar(CalendarProvider):
             raise CalendarError("no se pudo contactar a Google") from exc
 
         if r.status_code >= 400:
-            if _codigo_de_error(r) == "invalid_grant":
+            codigo = _codigo_de_error(r)
+            if codigo == "invalid_grant":
                 # Codigo vencido, o permiso revocado por la persona.
-                raise CalendarAuthError("Google rechazo la autorizacion")
+                raise CalendarAuthError("Google rechazo la autorizacion (invalid_grant)")
             # invalid_client y similares son un problema de configuracion del
             # servidor, no del usuario: no hay que pedirle que vuelva a vincular.
-            raise CalendarError(f"Google respondio {r.status_code} al pedir el token")
+            raise CalendarError(
+                f"Google respondio {r.status_code} al pedir el token ({codigo or 'sin codigo'})"
+            )
         return r.json()
 
     async def canjear_codigo(self, code: str) -> str:

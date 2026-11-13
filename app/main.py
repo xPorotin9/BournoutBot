@@ -191,8 +191,8 @@ async def google_callback(
 
     try:
         refresh = await calendar.canjear_codigo(code)
-    except CalendarError:
-        logger.warning("no se pudo canjear el codigo de Google del usuario %s", user_id)
+    except CalendarError as exc:
+        logger.warning("no se pudo canjear el codigo de Google del usuario %s: %s", user_id, exc)
         return _pagina(*_NO_VINCULADO)
 
     with factory() as session:

@@ -168,6 +168,14 @@ async def test_un_client_secret_mal_puesto_no_se_confunde_con_permiso_revocado()
     assert not isinstance(info.value, CalendarAuthError)
 
 
+async def test_el_error_de_google_dice_el_motivo_para_el_log():
+    """Sin el motivo, un client secret mal copiado no se distingue de otro fallo."""
+    g, _ = _google(_respuesta(401, {"error": "invalid_client"}))
+
+    with pytest.raises(CalendarError, match="invalid_client"):
+        await g.canjear_codigo("CODIGO")
+
+
 async def test_si_calendar_falla_es_un_error_que_se_puede_reintentar():
     """CU-09 FA-02."""
     g, _ = _google(_respuesta(200, {"access_token": "AT"}), _respuesta(503, {"error": {}}))
