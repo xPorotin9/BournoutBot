@@ -133,11 +133,11 @@ def mensaje_derivacion(contacto_universidad: str) -> str:
     OJO: la redaccion final la valida el asesor antes del piloto.
     """
     return (
-        "Lo que me cuentas es serio y no quiero dejarte solo con eso. 💙\n\n"
+        "Lo que me cuentas es serio y no quiero que lo enfrentes sin apoyo. 💙\n\n"
         "Yo soy un chatbot, así que te paso ayuda de verdad, ahorita:\n\n"
         "• *Línea 113, opción 5* — salud mental del MINSA. Es gratis y atiende las 24 horas.\n"
         "• *SAMU 106* — si estás en peligro en este momento.\n"
         f"• *{contacto_universidad}* — el apoyo psicológico de tu universidad.\n\n"
         "Si puedes, cuéntale a alguien de confianza lo que estás sintiendo. "
-        "No tienes que cargar con esto tú solo."
+        "No tienes que cargar con esto sin compañía."
     )
