@@ -37,6 +37,27 @@ class Settings(BaseSettings):
     privacy_salt: str = "cambiar-antes-del-piloto"
     contacto_psicologia_univ: str = "el servicio de apoyo psicologico de la universidad"
 
+    # --- Google Calendar (HU-10) -----------------------------------------
+    google_client_id: str = ""
+    google_client_secret: str = ""
+    google_redirect_uri: str = ""
+    # Con esto se cifra el permiso de cada estudiante antes de guardarlo.
+    token_secret: str = "cambiar-antes-del-piloto"
+    zona_horaria: str = "America/Lima"
+    # Minutos que una tarea espera el "si" antes de darse por abandonada.
+    minutos_para_confirmar: int = 30
+
+    @property
+    def calendario_configurado(self) -> bool:
+        return bool(
+            self.google_client_id and self.google_client_secret and self.google_redirect_uri
+        )
+
+    @property
+    def url_publica(self) -> str:
+        """Direccion base del servidor, sacada de la URI de redireccion."""
+        return self.google_redirect_uri.removesuffix("/oauth/google/callback").rstrip("/")
+
 
 @lru_cache
 def get_settings() -> Settings:

@@ -10,6 +10,9 @@ dependencies = [
     "sqlalchemy>=2.0",
     "openai>=1.40",
     "httpx>=0.27",
+    "cryptography>=43",
+    # Windows no trae la base de zonas horarias; sin esto falla "America/Lima".
+    "tzdata>=2024.1",
 ]
 
 [project.optional-dependencies]
@@ -52,3 +55,4 @@ select = ["E", "F", "I", "UP", "B", "W"]
 # Los prompts son texto para el modelo: cortarlos a 100 columnas cambiaria lo
 # que el modelo lee, asi que se dejan tal cual estan escritos.
 "app/emotional/prompts.py" = ["E501"]
+"app/tasks/prompts.py" = ["E501"]
