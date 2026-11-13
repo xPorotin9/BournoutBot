@@ -3,6 +3,11 @@
     GET  /webhook   verificacion que hace Meta al configurar la URL
     POST /webhook   mensajes entrantes
 
+Vinculacion con Google Calendar (HU-10):
+
+    GET  /oauth/google/start      el enlace que el bot manda por WhatsApp
+    GET  /oauth/google/callback   a donde Google devuelve a la persona
+
 El POST contesta 200 de inmediato y deja el trabajo pesado -LLM y base de
 datos- en una tarea en segundo plano. Meta espera la respuesta pocos segundos
 y reintenta si no la recibe; generar una respuesta empatica toma mas que eso.
@@ -16,16 +21,19 @@ from contextlib import asynccontextmanager
 from typing import Annotated
 
 from fastapi import BackgroundTasks, Depends, FastAPI, Query, Request
-from fastapi.responses import PlainTextResponse
+from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
 from sqlalchemy.orm import Session, sessionmaker
 
 from app import deps
+from app.calendar import seguridad
+from app.calendar.base import CalendarError, CalendarProvider
 from app.config import Settings
 from app.emotional.prompts import RESPUESTA_DE_RESPALDO
 from app.fallback import NO_ES_TEXTO
 from app.llm.base import LLMProvider
 from app.privacy import hash_wa_number
 from app.router import procesar_mensaje
+from app.storage import repo
 from app.whatsapp.client import WhatsAppClient
 from app.whatsapp.dedup import MemoriaDeMensajes
 from app.whatsapp.payloads import MensajeEntrante, extraer_mensajes
@@ -38,6 +46,7 @@ SettingsDep = Annotated[Settings, Depends(deps.get_settings_dep)]
 FactoryDep = Annotated["sessionmaker[Session]", Depends(deps.get_session_factory)]
 LLMDep = Annotated[LLMProvider, Depends(deps.get_llm)]
 WhatsAppDep = Annotated[WhatsAppClient, Depends(deps.get_whatsapp_client)]
+CalendarDep = Annotated[CalendarProvider | None, Depends(deps.get_calendar)]
 
 
 @asynccontextmanager
@@ -75,6 +84,7 @@ async def recibir(
     factory: FactoryDep,
     llm: LLMDep,
     wa: WhatsAppDep,
+    calendar: CalendarDep,
 ) -> dict[str, str]:
     try:
         payload = await request.json()
@@ -88,7 +98,7 @@ async def recibir(
         if memoria.ya_visto(mensaje.message_id):
             logger.info("mensaje repetido, se ignora")
             continue
-        tareas.add_task(atender, mensaje, factory, llm, settings, wa)
+        tareas.add_task(atender, mensaje, factory, llm, settings, wa, calendar)
 
     return {"estado": "ok"}
 
@@ -99,6 +109,7 @@ async def atender(
     llm: LLMProvider,
     settings: Settings,
     wa: WhatsAppClient,
+    calendar: CalendarProvider | None = None,
 ) -> None:
     """Procesa un mensaje y responde. Corre fuera del ciclo del webhook."""
     if mensaje.tipo != "text" or not (mensaje.texto or "").strip():
@@ -109,7 +120,9 @@ async def atender(
 
     try:
         with factory() as session:
-            respuesta = await procesar_mensaje(session, wa_hash, mensaje.texto, llm, settings)
+            respuesta = await procesar_mensaje(
+                session, wa_hash, mensaje.texto, llm, settings, calendar=calendar
+            )
     except Exception:
         # En el log va el hash recortado, nunca el numero (RNF-0003).
         logger.exception("fallo al atender el mensaje del usuario %s", wa_hash[:8])
@@ -117,3 +130,76 @@ async def atender(
         return
 
     await wa.send_text(mensaje.wa_id, respuesta.texto)
+
+
+# --- Vinculacion con Google Calendar ----------------------------------------
+
+
+def _pagina(titulo: str, detalle: str, status_code: int = 200) -> HTMLResponse:
+    html = (
+        '<!doctype html><html lang="es"><head><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">'
+        f"<title>{titulo}</title></head>"
+        '<body style="font-family:system-ui,sans-serif;max-width:28rem;margin:18vh auto;'
+        'padding:0 1.5rem;text-align:center;color:#222">'
+        f'<h1 style="font-size:1.4rem">{titulo}</h1><p>{detalle}</p></body></html>'
+    )
+    return HTMLResponse(html, status_code=status_code)
+
+
+_ENLACE_INVALIDO = (
+    "Este enlace no es válido",
+    "Vuelve a WhatsApp y pídele al asistente que te mande uno nuevo.",
+)
+_NO_VINCULADO = (
+    "Tu calendario no se vinculó",
+    "No pasa nada. Si quieres intentarlo otra vez, vuelve a WhatsApp y "
+    "cuéntale al asistente tu tarea.",
+)
+
+
+@app.get("/oauth/google/start")
+async def google_start(settings: SettingsDep, calendar: CalendarDep, state: str = ""):
+    """El enlace corto que viaja por WhatsApp. Redirige a la pantalla de Google."""
+    if calendar is None:
+        return _pagina("Calendario no disponible", "Intenta más tarde.", status_code=503)
+    if seguridad.leer_state(state, settings.token_secret) is None:
+        return _pagina(*_ENLACE_INVALIDO, status_code=400)
+    return RedirectResponse(calendar.auth_url(state), status_code=307)
+
+
+@app.get("/oauth/google/callback")
+async def google_callback(
+    settings: SettingsDep,
+    factory: FactoryDep,
+    calendar: CalendarDep,
+    state: str = "",
+    code: str | None = None,
+    error: str | None = None,
+) -> HTMLResponse:
+    if calendar is None:
+        return _pagina("Calendario no disponible", "Intenta más tarde.", status_code=503)
+
+    user_id = seguridad.leer_state(state, settings.token_secret)
+    if user_id is None:
+        return _pagina(*_ENLACE_INVALIDO, status_code=400)
+    if error:
+        # La persona toco "Cancelar" en la pantalla de Google.
+        return _pagina(*_NO_VINCULADO)
+    if not code:
+        return _pagina(*_ENLACE_INVALIDO, status_code=400)
+
+    try:
+        refresh = await calendar.canjear_codigo(code)
+    except CalendarError as exc:
+        logger.warning("no se pudo canjear el codigo de Google del usuario %s: %s", user_id, exc)
+        return _pagina(*_NO_VINCULADO)
+
+    with factory() as session:
+        repo.save_google_token(session, user_id, seguridad.cifrar(refresh, settings.token_secret))
+
+    return _pagina(
+        "¡Listo! Tu calendario quedó vinculado",
+        "Ya puedes cerrar esta página y volver a WhatsApp. "
+        "Respóndele <b>sí</b> al asistente para que agende tu tarea.",
+    )

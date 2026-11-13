@@ -1,11 +1,19 @@
-"""Operaciones sobre el historial (HU-02) y los consentimientos (HU-03)."""
+"""Operaciones sobre historial (HU-02), consentimientos (HU-03) y tareas (HU-08 a HU-10)."""
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, time, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from app.storage.models import CrisisEvent, EstadoOnboarding, Message, User
+from app.storage.models import (
+    CrisisEvent,
+    EstadoOnboarding,
+    EstadoTarea,
+    GoogleCredential,
+    Message,
+    Task,
+    User,
+)
 
 
 def get_or_create_user(session: Session, wa_hash: str) -> User:
@@ -76,3 +84,89 @@ def get_crisis_events(session: Session, user_id: int) -> list[CrisisEvent]:
             select(CrisisEvent).where(CrisisEvent.user_id == user_id).order_by(CrisisEvent.id)
         ).all()
     )
+
+
+# --- Google Calendar --------------------------------------------------------
+
+
+def get_google_token(session: Session, user_id: int) -> str | None:
+    """El refresh token cifrado, o None si la persona no ha vinculado su cuenta."""
+    return session.scalar(
+        select(GoogleCredential.refresh_token_cifrado).where(GoogleCredential.user_id == user_id)
+    )
+
+
+def save_google_token(session: Session, user_id: int, token_cifrado: str) -> None:
+    cred = session.scalar(select(GoogleCredential).where(GoogleCredential.user_id == user_id))
+    if cred is None:
+        session.add(GoogleCredential(user_id=user_id, refresh_token_cifrado=token_cifrado))
+    else:
+        cred.refresh_token_cifrado = token_cifrado
+    session.commit()
+
+
+def delete_google_token(session: Session, user_id: int) -> None:
+    cred = session.scalar(select(GoogleCredential).where(GoogleCredential.user_id == user_id))
+    if cred is not None:
+        session.delete(cred)
+        session.commit()
+
+
+# --- Tareas ------------------------------------------------------------------
+
+
+def save_propuesta(
+    session: Session,
+    user_id: int,
+    *,
+    titulo: str,
+    fecha: date,
+    hora: time | None = None,
+    descripcion: str | None = None,
+) -> Task:
+    """Guarda lo que se entendio, a la espera del "si" (HU-09).
+
+    Solo puede haber una propuesta viva por usuario: asi un "si" nunca es
+    ambiguo. La anterior, si habia, se descarta.
+    """
+    session.execute(
+        update(Task)
+        .where(Task.user_id == user_id, Task.estado == EstadoTarea.PROPUESTA)
+        .values(estado=EstadoTarea.DESCARTADA)
+    )
+    tarea = Task(user_id=user_id, titulo=titulo, fecha=fecha, hora=hora, descripcion=descripcion)
+    session.add(tarea)
+    session.commit()
+    return tarea
+
+
+def get_propuesta_vigente(session: Session, user_id: int, minutos: int) -> Task | None:
+    """La propuesta que espera respuesta, si no paso demasiado tiempo (CU-08 FA-02)."""
+    limite = datetime.now(UTC) - timedelta(minutes=minutos)
+    return session.scalar(
+        select(Task)
+        .where(
+            Task.user_id == user_id,
+            Task.estado == EstadoTarea.PROPUESTA,
+            Task.created_at >= limite,
+        )
+        .order_by(Task.id.desc())
+        .limit(1)
+    )
+
+
+def confirmar_tarea(session: Session, tarea_id: int, google_event_id: str) -> None:
+    tarea = session.get(Task, tarea_id)
+    if tarea is None:
+        raise ValueError(f"no existe la tarea {tarea_id}")
+    tarea.estado = EstadoTarea.CONFIRMADA
+    tarea.google_event_id = google_event_id
+    session.commit()
+
+
+def descartar_tarea(session: Session, tarea_id: int) -> None:
+    tarea = session.get(Task, tarea_id)
+    if tarea is None:
+        raise ValueError(f"no existe la tarea {tarea_id}")
+    tarea.estado = EstadoTarea.DESCARTADA
+    session.commit()

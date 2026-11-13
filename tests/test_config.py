@@ -38,3 +38,24 @@ def test_cambiar_de_proveedor_no_exige_tocar_codigo():
 
     assert deepseek.llm_base_url != openai.llm_base_url
     assert type(deepseek) is type(openai)
+
+
+def test_google_calendar_viene_sin_credenciales_y_con_la_zona_de_lima():
+    s = Settings(_env_file=None)
+
+    assert s.google_client_id == ""
+    assert s.google_client_secret == ""
+    assert s.zona_horaria == "America/Lima"
+    assert s.calendario_configurado is False
+
+
+def test_con_las_tres_variables_de_google_el_calendario_queda_configurado():
+    s = Settings(
+        _env_file=None,
+        google_client_id="id",
+        google_client_secret="secreto",
+        google_redirect_uri="http://localhost:8000/oauth/google/callback",
+    )
+
+    assert s.calendario_configurado is True
+    assert s.url_publica == "http://localhost:8000"

@@ -4,6 +4,7 @@
       |- onboarding           consentimiento antes que nada (HU-17/16/03)
       |- crisis               SIEMPRE antes del resto (HU-07)
       |- fuera de alcance     repliegue provisional (HU-14, definitivo en Sprint 4)
+      |- tareas               extraer, confirmar y agendar (HU-08, HU-09, HU-10)
       |- clasificador         estado emocional (HU-04)
       |- responder            respuesta empatica con historial (HU-05, HU-06)
 
@@ -16,12 +17,20 @@ Dos decisiones de privacidad que conviene tener a la vista:
    de senal) pero NO se guarda el mensaje. El compromiso del RNF-0003 dice que
    del episodio no se conserva el texto, y guardarlo en la tabla de mensajes
    seria conservarlo igual, solo que en otro lugar.
+
+Sobre las tareas: el modulo solo participa si se le pasa un calendario. Un
+mensaje que mezcla un compromiso con un desahogo ("mañana tengo examen y estoy
+muy mal") hoy lo decide el extractor; repartirlo entre los dos modulos es parte
+de la integracion del Sprint 4.
 """
 
 from dataclasses import dataclass
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 from sqlalchemy.orm import Session
 
+from app.calendar.base import CalendarProvider
 from app.config import Settings
 from app.emotional import crisis
 from app.emotional.classifier import clasificar
@@ -30,6 +39,7 @@ from app.fallback import FUERA_DE_ALCANCE, SIN_TEXTO, parece_fuera_de_alcance
 from app.llm.base import LLMProvider
 from app.onboarding import flow
 from app.storage import repo
+from app.tasks import flow as tareas
 
 
 @dataclass(frozen=True)
@@ -45,6 +55,12 @@ class RespuestaChat:
     hubo_crisis: bool = False
     fuera_de_alcance: bool = False
     onboarding: bool = False
+    es_tarea: bool = False
+
+
+def _hora_local(settings: Settings) -> datetime:
+    """La hora del estudiante, sin zona: es la que entiende el extractor."""
+    return datetime.now(ZoneInfo(settings.zona_horaria)).replace(tzinfo=None)
 
 
 async def procesar_mensaje(
@@ -53,6 +69,8 @@ async def procesar_mensaje(
     texto: str,
     llm: LLMProvider,
     settings: Settings,
+    calendar: CalendarProvider | None = None,
+    ahora: datetime | None = None,
 ) -> RespuestaChat:
     user = repo.get_or_create_user(session, wa_hash)
 
@@ -73,6 +91,13 @@ async def procesar_mensaje(
 
     if parece_fuera_de_alcance(texto):
         return RespuestaChat(texto=FUERA_DE_ALCANCE, fuera_de_alcance=True)
+
+    if calendar is not None:
+        respuesta_tarea = await tareas.atender(
+            session, user, texto, llm, calendar, settings, ahora or _hora_local(settings)
+        )
+        if respuesta_tarea is not None:
+            return RespuestaChat(texto=respuesta_tarea, es_tarea=True)
 
     clasificacion = await clasificar(texto, llm)
     repo.save_message(session, user.id, "user", texto, emocion=clasificacion.emocion)

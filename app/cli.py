@@ -17,11 +17,12 @@ import sys
 from sqlalchemy import delete
 
 from app.config import get_settings
+from app.deps import make_calendar
 from app.llm.factory import make_llm
 from app.privacy import hash_wa_number
 from app.router import procesar_mensaje
 from app.storage.db import make_engine, make_session_factory
-from app.storage.models import CrisisEvent, Message, User
+from app.storage.models import CrisisEvent, GoogleCredential, Message, Task, User
 
 NUMERO_POR_DEFECTO = "51999999999"
 
@@ -42,6 +43,8 @@ def _borrar_usuario(factory, wa_hash: str) -> None:
             return
         session.execute(delete(Message).where(Message.user_id == user.id))
         session.execute(delete(CrisisEvent).where(CrisisEvent.user_id == user.id))
+        session.execute(delete(Task).where(Task.user_id == user.id))
+        session.execute(delete(GoogleCredential).where(GoogleCredential.user_id == user.id))
         session.delete(user)
         session.commit()
 
@@ -54,6 +57,8 @@ def _diagnostico(respuesta) -> str:
         partes.append("CRISIS")
     if respuesta.fuera_de_alcance:
         partes.append("fuera de alcance")
+    if respuesta.es_tarea:
+        partes.append("tarea")
     if respuesta.emocion:
         partes.append(respuesta.emocion)
     return " | ".join(partes) if partes else "-"
@@ -70,6 +75,7 @@ async def main() -> None:  # pragma: no cover - es un programa interactivo
     engine = make_engine(settings.database_url)
     factory = make_session_factory(engine)
     llm = make_llm(settings)
+    calendar = make_calendar(settings)
 
     numero = input(f"Número de WhatsApp simulado [{NUMERO_POR_DEFECTO}]: ").strip()
     numero = numero or NUMERO_POR_DEFECTO
@@ -78,6 +84,11 @@ async def main() -> None:  # pragma: no cover - es un programa interactivo
     print()
     print(f"Modelo: {settings.llm_model} ({settings.llm_base_url})")
     print(f"Base:   {settings.database_url}")
+    if calendar is None:
+        print("Calendario: sin configurar (faltan las variables GOOGLE_* en el .env)")
+    else:
+        print("Calendario: Google Calendar. Para vincular, deja corriendo en otra terminal:")
+        print("            uvicorn app.main:app")
     print("Comandos: /reset para empezar de cero, /salir para terminar.")
     print("-" * 60)
 
@@ -98,7 +109,9 @@ async def main() -> None:  # pragma: no cover - es un programa interactivo
             continue
 
         with factory() as session:
-            respuesta = await procesar_mensaje(session, wa_hash, texto, llm, settings)
+            respuesta = await procesar_mensaje(
+                session, wa_hash, texto, llm, settings, calendar=calendar
+            )
 
         print(f"\nbot> {respuesta.texto}")
         print(f"     [{_diagnostico(respuesta)}]")
