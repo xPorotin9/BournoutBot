@@ -58,6 +58,8 @@ def client(config, wa, llm):
     app.dependency_overrides[deps.get_settings_dep] = lambda: config
     app.dependency_overrides[deps.get_session_factory] = lambda: factory
     app.dependency_overrides[deps.get_llm] = lambda: llm
+    # Sin esto se usaria el calendario real si el .env local trae las claves de Google.
+    app.dependency_overrides[deps.get_calendar] = lambda: None
     app.dependency_overrides[deps.get_whatsapp_client] = lambda: wa
 
     with TestClient(app) as c:

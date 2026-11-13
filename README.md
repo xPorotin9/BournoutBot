@@ -12,6 +12,8 @@ app/                      código del chatbot
   onboarding/             presentación, privacidad y consentimiento
   llm/                    interfaz LLMProvider y proveedor compatible con OpenAI
   storage/                modelos y acceso a datos (SQLAlchemy)
+  tasks/                  extracción de tareas y confirmación antes de agendar
+  calendar/               interfaz CalendarProvider, Google Calendar y vinculación OAuth
   whatsapp/               webhook y cliente de la Cloud API
 tests/                    pruebas automatizadas (pytest), mismo orden que app/
 docs/
@@ -25,7 +27,7 @@ docs/
 |---|---|---|
 | 1 | Arquitectura y webhook | webhook implementado en el Sprint 2 |
 | 2 | Módulo de apoyo emocional | **completo** — fases 0 a 8 |
-| 3 | Extracción de tareas y Google Calendar | pendiente |
+| 3 | Extracción de tareas y Google Calendar | **en curso** — HU-08, HU-09 y HU-10 listas; faltan HU-11 y HU-12 |
 | 4 | Integración de los tres módulos, recordatorios | pendiente |
 
 Historias cerradas: HU-01, HU-02, HU-03, HU-04, HU-05, HU-06, HU-07, HU-16, HU-17.

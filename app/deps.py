@@ -9,6 +9,8 @@ from functools import lru_cache
 
 from sqlalchemy.orm import Session, sessionmaker
 
+from app.calendar.base import CalendarProvider
+from app.calendar.google import GoogleCalendar
 from app.config import Settings, get_settings
 from app.llm.base import LLMProvider
 from app.llm.factory import make_llm
@@ -35,3 +37,19 @@ def get_llm() -> LLMProvider:
 def get_whatsapp_client() -> WhatsAppClient:
     settings = get_settings()
     return WhatsAppClient(token=settings.whatsapp_token, phone_id=settings.whatsapp_phone_id)
+
+
+def make_calendar(settings: Settings) -> CalendarProvider | None:
+    """None si faltan las credenciales: el bot sigue andando sin el modulo de tareas."""
+    if not settings.calendario_configurado:
+        return None
+    return GoogleCalendar(
+        client_id=settings.google_client_id,
+        client_secret=settings.google_client_secret,
+        redirect_uri=settings.google_redirect_uri,
+    )
+
+
+@lru_cache
+def get_calendar() -> CalendarProvider | None:
+    return make_calendar(get_settings())
