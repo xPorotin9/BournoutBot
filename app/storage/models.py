@@ -1,9 +1,9 @@
-"""Tablas del historial (HU-02) y del registro de crisis (HU-07, PU-08)."""
+"""Tablas del historial (HU-02), de crisis (HU-07, PU-08) y de tareas (HU-08 a HU-10)."""
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, time
 from enum import StrEnum
 
-from sqlalchemy import DateTime, Enum, ForeignKey, String, Text
+from sqlalchemy import Date, DateTime, Enum, ForeignKey, String, Text, Time
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -17,6 +17,12 @@ class EstadoOnboarding(StrEnum):
     PRIVACIDAD_MOSTRADA = "PRIVACIDAD_MOSTRADA"
     ACEPTADO = "ACEPTADO"
     RECHAZADO = "RECHAZADO"
+
+
+class EstadoTarea(StrEnum):
+    PROPUESTA = "PROPUESTA"  # entendida, esperando el "si" de la persona
+    CONFIRMADA = "CONFIRMADA"  # ya esta en su Google Calendar
+    DESCARTADA = "DESCARTADA"
 
 
 def _ahora() -> datetime:
@@ -61,4 +67,40 @@ class CrisisEvent(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     tipo_senal: Mapped[str] = mapped_column(String(32))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_ahora)
+
+
+class GoogleCredential(Base):
+    """Permiso de un usuario sobre su Google Calendar.
+
+    Va en una tabla aparte y no como columna de `users` para que las bases que
+    ya existen no necesiten migracion: `create_all` la crea sola.
+    El refresh token se guarda cifrado (ver app/calendar/seguridad.py).
+    """
+
+    __tablename__ = "google_credentials"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), unique=True, index=True)
+    refresh_token_cifrado: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_ahora)
+
+
+class Task(Base):
+    """Una tarea o compromiso que la persona pidio agendar.
+
+    `fecha` y `hora` son hora local del estudiante, tal como las dijo. La zona
+    horaria se agrega recien al hablar con Google.
+    """
+
+    __tablename__ = "tasks"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    titulo: Mapped[str] = mapped_column(String(120))
+    descripcion: Mapped[str | None] = mapped_column(Text, default=None)
+    fecha: Mapped[date] = mapped_column(Date)
+    hora: Mapped[time | None] = mapped_column(Time, default=None)
+    estado: Mapped[EstadoTarea] = mapped_column(Enum(EstadoTarea), default=EstadoTarea.PROPUESTA)
+    google_event_id: Mapped[str | None] = mapped_column(String(255), default=None)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_ahora)
