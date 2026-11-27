@@ -41,3 +41,13 @@ class CalendarProvider(ABC):
         self, refresh_token: str, evento: EventoCalendario, *, zona_horaria: str
     ) -> str:
         """Crea el evento y devuelve su id en el calendario."""
+
+    @abstractmethod
+    async def actualizar_evento(
+        self, refresh_token: str, evento_id: str, evento: EventoCalendario, *, zona_horaria: str
+    ) -> None:
+        """Reemplaza fecha, hora y titulo de un evento ya creado (HU-11)."""
+
+    @abstractmethod
+    async def borrar_evento(self, refresh_token: str, evento_id: str) -> None:
+        """Borra un evento. Si ya no existia, no es un error (HU-12)."""

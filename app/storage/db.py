@@ -27,6 +27,7 @@ def make_engine(url: str) -> Engine:
     Base.metadata.create_all(engine)
     _agregar_columnas_nuevas(engine)
     if engine.dialect.name == "postgresql":
+        _ampliar_enums(engine)
         _activar_rls(engine)
     return engine
 
@@ -34,7 +35,10 @@ def make_engine(url: str) -> Engine:
 # Columnas agregadas cuando ya habia bases en uso. `create_all` crea las tablas
 # que faltan pero no las columnas, asi que se agregan aqui. Todas aceptan NULL,
 # por eso las filas que ya existian no necesitan un valor.
-_COLUMNAS_NUEVAS = {"tasks": {"hora_fin": "TIME"}}
+_COLUMNAS_NUEVAS = {
+    "tasks": {"hora_fin": "TIME", "recordatorio_enviado_at": "TIMESTAMP WITH TIME ZONE"},
+    "users": {"wa_cifrado": "TEXT"},
+}
 
 
 def _agregar_columnas_nuevas(engine: Engine) -> None:
@@ -49,6 +53,21 @@ def _agregar_columnas_nuevas(engine: Engine) -> None:
 
 def make_session_factory(engine: Engine) -> sessionmaker[Session]:
     return sessionmaker(bind=engine, expire_on_commit=False)
+
+
+def sentencias_enum() -> list[str]:
+    """Valores de enum agregados despues de crear las tablas.
+
+    En PostgreSQL un Enum de SQLAlchemy es un tipo propio, y `create_all` no le
+    agrega valores nuevos. En SQLite es texto y no hace falta nada.
+    """
+    return ["ALTER TYPE estadotarea ADD VALUE IF NOT EXISTS 'CANCELADA'"]
+
+
+def _ampliar_enums(engine: Engine) -> None:
+    with engine.begin() as conexion:
+        for sentencia in sentencias_enum():
+            conexion.execute(text(sentencia))
 
 
 def sentencias_rls(tablas: list[str]) -> list[str]:

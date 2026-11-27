@@ -1,4 +1,4 @@
-"""Tablas del historial (HU-02), de crisis (HU-07, PU-08) y de tareas (HU-08 a HU-10)."""
+"""Tablas del historial (HU-02), de crisis (HU-07, PU-08) y de tareas (HU-08 a HU-13)."""
 
 from datetime import UTC, date, datetime, time
 from enum import StrEnum
@@ -23,6 +23,7 @@ class EstadoTarea(StrEnum):
     PROPUESTA = "PROPUESTA"  # entendida, esperando el "si" de la persona
     CONFIRMADA = "CONFIRMADA"  # ya esta en su Google Calendar
     DESCARTADA = "DESCARTADA"
+    CANCELADA = "CANCELADA"  # estuvo en el calendario y la persona la cancelo (HU-12)
 
 
 def _ahora() -> datetime:
@@ -41,6 +42,9 @@ class User(Base):
     consentimiento_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), default=None
     )
+    # El numero cifrado con TOKEN_SECRET, solo para poder escribirle primero
+    # (recordatorios, HU-13). Se guarda recien despues del consentimiento.
+    wa_cifrado: Mapped[str | None] = mapped_column(Text, default=None)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_ahora)
 
 
@@ -104,4 +108,27 @@ class Task(Base):
     hora_fin: Mapped[time | None] = mapped_column(Time, default=None)
     estado: Mapped[EstadoTarea] = mapped_column(Enum(EstadoTarea), default=EstadoTarea.PROPUESTA)
     google_event_id: Mapped[str | None] = mapped_column(String(255), default=None)
+    recordatorio_enviado_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), default=None
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_ahora)
+
+
+class TaskChange(Base):
+    """Un cambio pedido sobre una tarea ya agendada, esperando el "si" (HU-11, HU-12).
+
+    accion es "modificar" o "cancelar". En una modificacion, los campos en NULL
+    son los que no cambian.
+    """
+
+    __tablename__ = "task_changes"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    task_id: Mapped[int] = mapped_column(ForeignKey("tasks.id"))
+    accion: Mapped[str] = mapped_column(String(16))
+    titulo: Mapped[str | None] = mapped_column(String(120), default=None)
+    fecha: Mapped[date | None] = mapped_column(Date, default=None)
+    hora: Mapped[time | None] = mapped_column(Time, default=None)
+    hora_fin: Mapped[time | None] = mapped_column(Time, default=None)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_ahora)

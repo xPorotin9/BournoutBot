@@ -1,8 +1,8 @@
-"""Operaciones sobre historial (HU-02), consentimientos (HU-03) y tareas (HU-08 a HU-10)."""
+"""Operaciones sobre historial (HU-02), consentimientos (HU-03) y tareas (HU-08 a HU-13)."""
 
 from datetime import UTC, date, datetime, time, timedelta
 
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from app.storage.models import (
@@ -12,6 +12,7 @@ from app.storage.models import (
     GoogleCredential,
     Message,
     Task,
+    TaskChange,
     User,
 )
 
@@ -178,3 +179,134 @@ def descartar_tarea(session: Session, tarea_id: int) -> None:
         raise ValueError(f"no existe la tarea {tarea_id}")
     tarea.estado = EstadoTarea.DESCARTADA
     session.commit()
+
+
+# --- Tareas ya agendadas: modificar y cancelar (HU-11, HU-12) ----------------
+
+
+def tareas_agendadas(session: Session, user_id: int, desde: date, limite: int = 15) -> list[Task]:
+    """Lo que la persona tiene en su calendario desde `desde`, en orden."""
+    return list(
+        session.scalars(
+            select(Task)
+            .where(
+                Task.user_id == user_id,
+                Task.estado == EstadoTarea.CONFIRMADA,
+                Task.fecha >= desde,
+            )
+            .order_by(Task.fecha, Task.hora.is_(None).desc(), Task.hora, Task.id)
+            .limit(limite)
+        )
+    )
+
+
+def save_cambio(
+    session: Session,
+    user_id: int,
+    task_id: int,
+    accion: str,
+    *,
+    titulo: str | None = None,
+    fecha: date | None = None,
+    hora: time | None = None,
+    hora_fin: time | None = None,
+) -> TaskChange:
+    """Guarda el cambio a la espera del "si". Solo uno pendiente por usuario."""
+    descartar_cambios(session, user_id, commit=False)
+    cambio = TaskChange(
+        user_id=user_id,
+        task_id=task_id,
+        accion=accion,
+        titulo=titulo,
+        fecha=fecha,
+        hora=hora,
+        hora_fin=hora_fin,
+    )
+    session.add(cambio)
+    session.commit()
+    return cambio
+
+
+def get_cambio_vigente(session: Session, user_id: int, minutos: int) -> TaskChange | None:
+    limite = datetime.now(UTC) - timedelta(minutes=minutos)
+    return session.scalar(
+        select(TaskChange)
+        .where(TaskChange.user_id == user_id, TaskChange.created_at >= limite)
+        .order_by(TaskChange.id.desc())
+        .limit(1)
+    )
+
+
+def descartar_cambios(session: Session, user_id: int, *, commit: bool = True) -> None:
+    session.execute(delete(TaskChange).where(TaskChange.user_id == user_id))
+    if commit:
+        session.commit()
+
+
+def modificar_tarea(
+    session: Session,
+    tarea_id: int,
+    *,
+    titulo: str | None = None,
+    fecha: date | None = None,
+    hora: time | None = None,
+    hora_fin: time | None = None,
+) -> Task:
+    """Aplica solo los campos que llegan. La nueva hora necesita un nuevo recordatorio."""
+    tarea = session.get(Task, tarea_id)
+    if tarea is None:
+        raise ValueError(f"no existe la tarea {tarea_id}")
+    if titulo is not None:
+        tarea.titulo = titulo
+    if fecha is not None:
+        tarea.fecha = fecha
+    if hora is not None:
+        tarea.hora = hora
+    if hora_fin is not None:
+        tarea.hora_fin = hora_fin
+    tarea.recordatorio_enviado_at = None
+    session.commit()
+    return tarea
+
+
+def cancelar_tarea(session: Session, tarea_id: int) -> None:
+    tarea = session.get(Task, tarea_id)
+    if tarea is None:
+        raise ValueError(f"no existe la tarea {tarea_id}")
+    tarea.estado = EstadoTarea.CANCELADA
+    session.commit()
+
+
+# --- Recordatorios (HU-13) -----------------------------------------------------
+
+
+def guardar_numero_cifrado(session: Session, user_id: int, cifrado: str) -> None:
+    """Solo la primera vez: el numero de una persona no cambia."""
+    user = session.get(User, user_id)
+    if user is not None and user.wa_cifrado is None:
+        user.wa_cifrado = cifrado
+        session.commit()
+
+
+def tareas_por_recordar(session: Session, desde: date, hasta: date) -> list[Task]:
+    """Confirmadas, sin recordatorio, entre dos fechas. El filtro fino por hora
+    lo hace el modulo de recordatorios, que conoce la hora local."""
+    return list(
+        session.scalars(
+            select(Task)
+            .where(
+                Task.estado == EstadoTarea.CONFIRMADA,
+                Task.recordatorio_enviado_at.is_(None),
+                Task.fecha >= desde,
+                Task.fecha <= hasta,
+            )
+            .order_by(Task.fecha, Task.hora)
+        )
+    )
+
+
+def marcar_recordatorio(session: Session, tarea_id: int) -> None:
+    tarea = session.get(Task, tarea_id)
+    if tarea is not None:
+        tarea.recordatorio_enviado_at = datetime.now(UTC)
+        session.commit()

@@ -3,9 +3,11 @@
 Se usa `httpx` directo en vez del SDK de Google: son tres llamadas y asi no se
 agrega una dependencia pesada.
 
-    1. auth_url()         enlace a la pantalla de permiso
-    2. canjear_codigo()   codigo del callback -> refresh token (una sola vez)
-    3. crear_evento()     refresh token -> access token -> evento
+    1. auth_url()            enlace a la pantalla de permiso
+    2. canjear_codigo()      codigo del callback -> refresh token (una sola vez)
+    3. crear_evento()        refresh token -> access token -> evento
+    4. actualizar_evento()   mover o renombrar un evento (HU-11)
+    5. borrar_evento()       cancelarlo (HU-12)
 
 El access token dura una hora y no se guarda: se pide uno nuevo cada vez. Para
 el volumen del piloto eso es una llamada extra por evento y ahorra tener que
@@ -104,15 +106,19 @@ class GoogleCalendar(CalendarProvider):
             raise CalendarAuthError("Google no entrego un refresh token")
         return refresh
 
-    async def crear_evento(
-        self, refresh_token: str, evento: EventoCalendario, *, zona_horaria: str
-    ) -> str:
+    async def _access_token(self, refresh_token: str) -> str:
         cuerpo_token = await self._pedir_token(
             {"grant_type": "refresh_token", "refresh_token": refresh_token}
         )
         access = cuerpo_token.get("access_token")
         if not access:
             raise CalendarAuthError("Google no entrego un access token")
+        return access
+
+    async def crear_evento(
+        self, refresh_token: str, evento: EventoCalendario, *, zona_horaria: str
+    ) -> str:
+        access = await self._access_token(refresh_token)
 
         try:
             r = await self.http.post(
@@ -123,19 +129,51 @@ class GoogleCalendar(CalendarProvider):
         except httpx.HTTPError as exc:
             raise CalendarError("no se pudo contactar a Google Calendar") from exc
 
-        # 403 tambien lo usa Google para limites de uso; solo es un problema de
-        # permiso si lo dice (pasa cuando la persona desmarca la casilla del
-        # calendario en la pantalla de consentimiento).
-        if r.status_code == 401 or (r.status_code == 403 and "insufficient" in r.text.lower()):
-            raise CalendarAuthError("Google Calendar rechazo el permiso")
-        if r.status_code >= 400:
-            raise CalendarError(f"Google Calendar respondio {r.status_code}")
+        _revisar(r)
         return str(r.json().get("id", ""))
+
+    async def actualizar_evento(
+        self, refresh_token: str, evento_id: str, evento: EventoCalendario, *, zona_horaria: str
+    ) -> None:
+        access = await self._access_token(refresh_token)
+        try:
+            r = await self.http.patch(
+                f"{EVENTS_URL}/{evento_id}",
+                headers={"Authorization": f"Bearer {access}"},
+                json=_payload(evento, zona_horaria),
+            )
+        except httpx.HTTPError as exc:
+            raise CalendarError("no se pudo contactar a Google Calendar") from exc
+        _revisar(r)
+
+    async def borrar_evento(self, refresh_token: str, evento_id: str) -> None:
+        access = await self._access_token(refresh_token)
+        try:
+            r = await self.http.delete(
+                f"{EVENTS_URL}/{evento_id}",
+                headers={"Authorization": f"Bearer {access}"},
+            )
+        except httpx.HTTPError as exc:
+            raise CalendarError("no se pudo contactar a Google Calendar") from exc
+        if r.status_code in (404, 410):
+            # Ya no estaba (la persona lo borro a mano): el resultado es el buscado.
+            return
+        _revisar(r)
 
     async def aclose(self) -> None:
         if self._http is not None:
             await self._http.aclose()
             self._http = None
+
+
+def _revisar(r: httpx.Response) -> None:
+    # 403 tambien lo usa Google para limites de uso; solo es un problema de
+    # permiso si lo dice (pasa cuando la persona desmarca la casilla del
+    # calendario en la pantalla de consentimiento).
+    if r.status_code == 401 or (r.status_code == 403 and "insufficient" in r.text.lower()):
+        raise CalendarAuthError("Google Calendar rechazo el permiso")
+    if r.status_code >= 400:
+        raise CalendarError(f"Google Calendar respondio {r.status_code}")
 
 
 def _codigo_de_error(r: httpx.Response) -> str:

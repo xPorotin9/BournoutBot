@@ -55,3 +55,48 @@ def enlace(
         "Cuando termines, vuelve aquí y respóndeme *sí* para agendar:\n"
         f"{resumen(titulo, fecha, hora, hora_fin)}"
     )
+
+
+# --- Modificar y cancelar (HU-11, HU-12) ---------------------------------------
+
+MODIFICADA = "Listo, ya lo cambié en tu Google Calendar ✅"
+
+CANCELADA = "Listo, lo quité de tu Google Calendar 🗑️"
+
+CAMBIO_DESCARTADO = "Ok, lo dejé como estaba 👍"
+
+FALTA_CAMBIO = "¿A qué día u hora lo cambio? 🤔 Por ejemplo: «pásalo al viernes a las 5»."
+
+_AGENDA_VACIA = "No tienes compromisos agendados por ahora 📅"
+
+
+def propuesta_modificacion(
+    antes: tuple[str, date, time | None, time | None],
+    despues: tuple[str, date, time | None, time | None],
+) -> str:
+    return (
+        "¿Lo cambio así?\n"
+        f"Antes: {resumen(*antes)}\n"
+        f"Ahora: {resumen(*despues)}\n\n"
+        "Respóndeme *sí* para cambiarlo o *no* para dejarlo como estaba."
+    )
+
+
+def propuesta_cancelacion(
+    titulo: str, fecha: date, hora: time | None, hora_fin: time | None
+) -> str:
+    return (
+        f"¿Lo quito de tu Google Calendar?\n{resumen(titulo, fecha, hora, hora_fin)}\n\n"
+        "Respóndeme *sí* para borrarlo o *no* para dejarlo."
+    )
+
+
+def no_encontrada(agenda: list[tuple[str, date, time | None, time | None]]) -> str:
+    if not agenda:
+        return _AGENDA_VACIA
+    lineas = "\n".join(f"• {resumen(*item).replace(chr(10), ' · ')}" for item in agenda[:8])
+    return (
+        "No encontré ese compromiso en tu agenda 🤔 Esto es lo que tienes:\n"
+        f"{lineas}\n\n"
+        "Dime cuál quieres cambiar o cancelar."
+    )

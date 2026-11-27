@@ -12,6 +12,8 @@ class FakeCalendar(CalendarProvider):
     def __init__(self) -> None:
         self.eventos: list[tuple[str, EventoCalendario, str]] = []
         self.codigos_canjeados: list[str] = []
+        self.actualizados: list[tuple[str, EventoCalendario]] = []
+        self.borrados: list[str] = []
         self.refresh_token = "refresh-de-prueba"
         self._fallo: Exception | None = None
 
@@ -40,3 +42,15 @@ class FakeCalendar(CalendarProvider):
             raise self._fallo
         self.eventos.append((refresh_token, evento, zona_horaria))
         return f"evento-{len(self.eventos)}"
+
+    async def actualizar_evento(
+        self, refresh_token: str, evento_id: str, evento: EventoCalendario, *, zona_horaria: str
+    ) -> None:
+        if self._fallo is not None:
+            raise self._fallo
+        self.actualizados.append((evento_id, evento))
+
+    async def borrar_evento(self, refresh_token: str, evento_id: str) -> None:
+        if self._fallo is not None:
+            raise self._fallo
+        self.borrados.append(evento_id)
