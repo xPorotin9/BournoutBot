@@ -168,3 +168,35 @@ def test_el_numero_no_se_guarda_en_claro_en_la_base(client, wa, config):
 
     assert "51987654321" not in guardados
     assert hash_wa_number("51987654321", config.privacy_salt) in guardados
+
+
+# --- GET /privacidad: politica de privacidad publica ------------------------
+
+
+def test_la_politica_de_privacidad_es_una_pagina_publica(client):
+    r = client.get("/privacidad")
+
+    assert r.status_code == 200
+    assert r.headers["content-type"].startswith("text/html")
+    texto = r.text
+    assert "Política de privacidad" in texto
+    assert "Ley N.º 29733" in texto
+    assert "código" in texto  # el numero se guarda como hash
+    assert "nunca el texto" in texto  # crisis sin contenido (RNF-0003)
+    assert "Google Calendar" in texto
+
+
+def test_la_politica_muestra_el_contacto_del_investigador_si_esta_configurado(client, config):
+    config.contacto_investigador = "investigador@universidad.edu.pe"
+
+    r = client.get("/privacidad")
+
+    assert "investigador@universidad.edu.pe" in r.text
+
+
+def test_sin_contacto_configurado_la_politica_indica_pedirlo_por_el_chat(client, config):
+    config.contacto_investigador = ""
+
+    r = client.get("/privacidad")
+
+    assert "escribiéndole al chatbot" in r.text

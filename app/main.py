@@ -8,6 +8,10 @@ Vinculacion con Google Calendar (HU-10):
     GET  /oauth/google/start      el enlace que el bot manda por WhatsApp
     GET  /oauth/google/callback   a donde Google devuelve a la persona
 
+Politica de privacidad publica, que Meta exige para publicar la app:
+
+    GET  /privacidad
+
 El POST contesta 200 de inmediato y deja el trabajo pesado -LLM y base de
 datos- en una tarea en segundo plano. Meta espera la respuesta pocos segundos
 y reintenta si no la recibe; generar una respuesta empatica toma mas que eso.
@@ -31,6 +35,7 @@ from app.config import Settings
 from app.emotional.prompts import RESPUESTA_DE_RESPALDO
 from app.fallback import NO_ES_TEXTO
 from app.llm.base import LLMProvider
+from app.politica import pagina as pagina_de_privacidad
 from app.privacy import hash_wa_number
 from app.router import procesar_mensaje
 from app.storage import repo
@@ -61,6 +66,12 @@ app = FastAPI(title="Chatbot de apoyo emocional y organizacion de tareas", lifes
 @app.get("/salud")
 async def salud() -> dict[str, str]:
     return {"estado": "ok"}
+
+
+@app.get("/privacidad", response_class=HTMLResponse)
+async def privacidad(settings: SettingsDep) -> str:
+    """Politica de privacidad publica. Meta la exige para publicar la app."""
+    return pagina_de_privacidad(settings.contacto_investigador)
 
 
 @app.get("/webhook")

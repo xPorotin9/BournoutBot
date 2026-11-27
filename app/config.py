@@ -37,6 +37,9 @@ class Settings(BaseSettings):
     privacy_salt: str = "cambiar-antes-del-piloto"
     contacto_psicologia_univ: str = "el servicio de apoyo psicologico de la universidad"
 
+    # Contacto que aparece en la politica de privacidad publica (/privacidad).
+    contacto_investigador: str = ""
+
     # --- Google Calendar (HU-10) -----------------------------------------
     google_client_id: str = ""
     google_client_secret: str = ""
