@@ -3,8 +3,8 @@
     mensaje con pista de fecha
         -> extractor (LLM)
         -> propuesta guardada + "¿Lo agendo asi?"
-    "si"  -> evento en Google Calendar
-    "no"  -> se descarta
+    "si"  -> evento en Google Calendar ("si, asi esta bien", "guardalo", ...)
+    "no"  -> se descarta ("no, mejor no", "no lo guardes", ...)
     otra cosa -> se intenta leer como correccion de la propuesta
 
 Nada llega al calendario sin un "si" explicito. Y si la persona todavia no
@@ -16,6 +16,7 @@ entonces sigue con el modulo emocional.
 """
 
 import logging
+import re
 from datetime import datetime
 
 from sqlalchemy.orm import Session
@@ -32,6 +33,39 @@ from app.tasks.extractor import TareaExtraida
 from app.text import normalizar
 
 logger = logging.getLogger(__name__)
+
+# Respuestas a "¿Lo agendo asi?" que no estan en las listas del onboarding.
+# Solo cuentan si el resto del mensaje no trae una fecha u hora nueva: "si,
+# pero a las 5" es una correccion, no una confirmacion.
+_ORDEN_DE_GUARDAR = re.compile(
+    r"^(?:(?:si|ok|dale|ya) )?(?:guarda|agenda|anota|apunta|registra|graba)\w*\b"
+)
+_AFIRMACION = re.compile(
+    r"^(?:si|sip|ok|okay|oka|dale|ya|claro|listo|perfecto|correcto|exacto|confirmo"
+    r"|de acuerdo|esta bien|asi esta bien|me parece bien)\b"
+)
+_NEGACION = re.compile(r"^no\b")
+
+
+def _respuesta_a_propuesta(texto: str) -> str | None:
+    """ "confirma", "rechaza" o None si el mensaje no responde a la propuesta."""
+    limpio = normalizar(texto)
+    if limpio in ACEPTACIONES:
+        return "confirma"
+    if limpio in RECHAZOS:
+        return "rechaza"
+    if " pero " in f" {limpio} ":
+        return None
+    if _ORDEN_DE_GUARDAR.match(limpio):
+        resto = _ORDEN_DE_GUARDAR.sub("", limpio)
+        return None if extractor.podria_ser_tarea(resto) else "confirma"
+    if extractor.podria_ser_tarea(limpio):
+        return None
+    if _NEGACION.match(limpio):
+        return "rechaza"
+    if _AFIRMACION.match(limpio):
+        return "confirma"
+    return None
 
 
 def _url_de_vinculacion(user: User, settings: Settings) -> str:
@@ -124,10 +158,10 @@ async def atender(
     pendiente = repo.get_propuesta_vigente(session, user.id, settings.minutos_para_confirmar)
 
     if pendiente is not None:
-        limpio = normalizar(texto)
-        if limpio in ACEPTACIONES:
+        respuesta = _respuesta_a_propuesta(texto)
+        if respuesta == "confirma":
             return await _registrar(session, user, pendiente, calendar, settings)
-        if limpio in RECHAZOS:
+        if respuesta == "rechaza":
             repo.descartar_tarea(session, pendiente.id)
             return mensajes.DESCARTADA
 

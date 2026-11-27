@@ -209,3 +209,7 @@ async def test_sin_hora_de_inicio_no_hay_hora_de_fin():
 
     assert r.hora is None
     assert r.hora_fin is None
+
+
+def test_las_clases_cuentan_como_compromiso_agendable():
+    assert "clase" in extractor.prompts.EXTRACTOR_SYSTEM

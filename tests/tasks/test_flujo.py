@@ -377,3 +377,48 @@ async def test_una_correccion_conserva_la_hora_de_fin(session, vinculado, config
 
     await _enviar(session, "sí", llm, config, cal)
     assert cal.eventos[0][1].hora_fin == time(12, 0)
+
+
+# --- confirmaciones con frases naturales --------------------------------------
+
+
+@pytest.mark.parametrize(
+    "respuesta",
+    ["Si, así está bien", "Guardalo tu", "agéndalo porfa", "ok dale", "perfecto", "sí, confirmo"],
+)
+async def test_una_confirmacion_con_frase_natural_registra_la_tarea(
+    session, vinculado, config, cal, respuesta
+):
+    llm = FakeLLM([SIN_CRISIS, EXAMEN, SIN_CRISIS])
+    await _enviar(session, MENSAJE, llm, config, cal)
+
+    r = await _enviar(session, respuesta, llm, config, cal)
+
+    assert r.texto == mensajes.REGISTRADA
+    assert len(cal.eventos) == 1
+
+
+@pytest.mark.parametrize("respuesta", ["no, mejor no", "no lo guardes"])
+async def test_un_rechazo_con_frase_natural_descarta_la_tarea(
+    session, vinculado, config, cal, respuesta
+):
+    llm = FakeLLM([SIN_CRISIS, EXAMEN, SIN_CRISIS])
+    await _enviar(session, MENSAJE, llm, config, cal)
+
+    r = await _enviar(session, respuesta, llm, config, cal)
+
+    assert r.texto == mensajes.DESCARTADA
+    assert cal.eventos == []
+
+
+async def test_un_si_con_un_cambio_de_hora_es_una_correccion_no_una_confirmacion(
+    session, vinculado, config, cal
+):
+    corregida = EXAMEN.replace("10:00", "17:00")
+    llm = FakeLLM([SIN_CRISIS, EXAMEN, SIN_CRISIS, corregida])
+    await _enviar(session, MENSAJE, llm, config, cal)
+
+    r = await _enviar(session, "sí, pero a las 5 de la tarde", llm, config, cal)
+
+    assert cal.eventos == []
+    assert "17:00" in r.texto

@@ -8,7 +8,7 @@ Responde UNICAMENTE con este JSON, sin texto alrededor:
 {{"es_tarea": true o false, "titulo": "...", "fecha": "AAAA-MM-DD" o null, "hora": "HH:MM" o null, "hora_fin": "HH:MM" o null, "descripcion": "..." o null}}
 
 Reglas:
-- es_tarea es true solo si el mensaje menciona un compromiso concreto que se pueda agendar: examen, entrega, exposicion, practica, reunion, asesoria, cita.
+- es_tarea es true solo si el mensaje menciona un compromiso concreto que se pueda agendar: examen, entrega, exposicion, practica, clase, reunion, asesoria, cita, o una hora que la persona se reserva para estudiar.
 - es_tarea es false si la persona solo se desahoga, saluda, pregunta algo, o habla de algo que ya paso.
 - titulo: corto, como lo escribiria la persona en su agenda ("Examen de calculo"). Primera letra en mayuscula.
 - fecha: calcula la fecha real a partir de hoy. "mañana" es el dia siguiente; "el viernes" es el proximo viernes, y si hoy es viernes es el de la otra semana salvo que diga "hoy". Si no hay ningun dia en el mensaje, null. Nunca inventes una fecha.
