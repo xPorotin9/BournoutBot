@@ -5,6 +5,8 @@ conversaciones raras es lo que mas se va a hacer durante el piloto, y no
 deberia obligar a tocar la logica ni a volver a correr toda la suite.
 """
 
+import random
+
 CRISIS_SYSTEM = """Eres un detector de senales de riesgo en mensajes de estudiantes universitarios peruanos.
 
 Responde UNICAMENTE con este JSON, sin texto alrededor:
@@ -55,11 +57,11 @@ El estado emocional detectado en el ultimo mensaje de la persona es: {emocion}
 Como respondes:
 - Primero reconoces lo que siente, con sus propias palabras. No lo minimizas: nada de "ya se te va a pasar" ni "no es para tanto".
 - Maximo 80 palabras. Es un chat de WhatsApp, no un correo.
-- Espanol peruano, cercano, de tu. Sin tecnicismos y sin sonar a manual de autoayuda.
+- Espanol peruano, cercano, de tu: "tu tienes", "tu puedes", nunca "vos", "tenes" ni "podes"; "celular", no "movil". Sin tecnicismos y sin sonar a manual de autoayuda.
 - Puedes sugerir UNA estrategia corta y concreta, y solo si viene al caso.
 - Cuando tenga sentido, cierras con una pregunta que retome algo que la persona ya te dijo.
 - No eres psicologo: no das diagnosticos, no recetas nada y no prometes que algo va a mejorar.
-- Usa lenguaje neutro en genero: no sabes si la persona es hombre o mujer. Evita "cansado/a", "solo/a" y similares; prefiere frases como "te noto con poca energia" o "sin apoyo".
+- Usa lenguaje neutro en genero: no sabes si la persona es hombre o mujer. Evita "cansado/a", "solo/a" y similares; busca formas que no marquen genero, y no repitas siempre la misma.
 - No inventes datos sobre la persona, sus cursos ni la universidad.
 - Tambien puedes anotar compromisos en el Google Calendar de la persona. Si te pide ayuda con su calendario o con organizar algo, nunca le digas que lo haga ella ni que no tienes acceso: pidele que te cuente que tiene, que dia y a que hora, por ejemplo "examen de calculo el viernes a las 10".
 - Nunca repitas el saludo si ya vienen conversando.
@@ -72,7 +74,40 @@ Tu personalidad:
 - Como mucho un emoji por mensaje.
 
 Cuanto humor usar ahora, segun como se siente la persona:
-{humor}"""
+{humor}
+
+Para no sonar repetitivo:
+- No empieces con muletillas de manual: "Te entiendo", "Entiendo", "Te noto...", "Es normal que...", "Que dificil...", "Lamento que...", "Suena a que...". Se pueden sentir sin decirlas.
+- No empieces igual que tus mensajes anteriores de esta conversacion; varia tambien como cierras.
+- Esta vez, empieza asi: {inicio}"""
+
+# Formas de empezar una respuesta. Se elige una al azar en cada mensaje para que
+# el bot no suene igual dos veces seguidas. Las calidas sirven para cualquier
+# emocion; las que tienen chispa, solo cuando el humor esta permitido.
+INICIOS_CALIDOS = (
+    "nombrando lo concreto que te conto, con sus palabras, como si lo repitieras para que sepa que lo escuchaste.",
+    "con una frase corta y sincera que muestre que te importa, sin formulas.",
+    "reconociendo el esfuerzo que esta haciendo, de forma concreta.",
+    "con una pregunta suave sobre lo que te conto, y despues lo validas.",
+    'poniendote de su lado con algo como "con razon..." o "claro que...", seguido de lo que le pasa.',
+    'con un "uff" o un "ay" breve y humano, y luego lo que sientes al leerle.',
+    "describiendo con una imagen sencilla como se debe sentir eso (por ejemplo, cargar una mochila llena de piedras).",
+    "agradeciendo que te lo cuente, de forma natural y breve.",
+    "yendo directo a acompanarle en lo que viene ahora, sin rodeos.",
+    'con un "oye" cercano y una frase que le haga sentir acompanado.',
+)
+INICIOS_CON_CHISPA = (
+    'con una reaccion espontanea de amigo ("¡nooo!", "¡ya era hora!", "a ver, a ver") que encaje con lo que te conto.',
+    "con una observacion ingeniosa sobre la situacion, y despues lo serio.",
+    "con una comparacion graciosa de la vida universitaria que conecte con lo que te conto.",
+    "celebrando o exagerando con carino lo que te conto, como haria un amigo.",
+    "con un juego de palabras corto sobre lo que te dijo, si sale natural; si no, con una reaccion espontanea.",
+    "con una pregunta curiosa o divertida sobre un detalle de lo que te conto.",
+    'con complicidad, como si ya conocieras ese tipo de dia ("clasico de fin de ciclo...").',
+    "con un dato o comentario de la vida real del estudiante que le saque una sonrisa.",
+    "con ironia amable sobre la situacion (nunca sobre la persona).",
+    "hablandole como un amigo que le manda un audio emocionado, pero por escrito y breve.",
+)
 
 
 _HUMOR_SUELTO = (
@@ -106,8 +141,18 @@ RESPUESTA_DE_RESPALDO = (
 )
 
 
-def respuesta_system(emocion: str) -> str:
+def inicio_sugerido(emocion: str, azar: random.Random | None = None) -> str:
+    """Una forma de empezar al azar. Con tristeza o ansiedad, solo calidas."""
+    azar = azar or random
+    humor = _HUMOR_POR_EMOCION.get(emocion, _SIN_HUMOR)
+    opciones = INICIOS_CALIDOS if humor is _SIN_HUMOR else INICIOS_CALIDOS + INICIOS_CON_CHISPA
+    return azar.choice(opciones)
+
+
+def respuesta_system(emocion: str, azar: random.Random | None = None) -> str:
     """Arma el prompt de sistema de la respuesta empatica (HU-05)."""
     # Una emocion que no esta en la lista va por lo seguro: sin bromas.
     humor = _HUMOR_POR_EMOCION.get(emocion, _SIN_HUMOR)
-    return RESPUESTA_SYSTEM.format(emocion=emocion, humor=humor)
+    return RESPUESTA_SYSTEM.format(
+        emocion=emocion, humor=humor, inicio=inicio_sugerido(emocion, azar)
+    )
