@@ -5,7 +5,7 @@ Dos pasos, igual que en la deteccion de crisis:
 1. `podria_ser_tarea()`: filtro local y barato. Busca alguna pista de fecha,
    hora o un pedido de agendar. Sin pista no se consulta al LLM, asi un
    mensaje de desahogo no paga una llamada extra.
-2. `extraer()`: el LLM arma titulo, fecha, hora y descripcion.
+2. `extraer()`: el LLM arma titulo, fecha, hora, hora de fin y descripcion.
 
 El modelo no sabe que dia es hoy, y "el viernes" no significa nada sin eso:
 por eso la fecha actual viaja en el prompt.
@@ -53,6 +53,7 @@ class TareaExtraida:
     titulo: str = ""
     fecha: date | None = None
     hora: time | None = None
+    hora_fin: time | None = None
     descripcion: str | None = None
 
     @property
@@ -91,6 +92,15 @@ def _leer_hora(valor: object) -> time | None:
     return time(horas, minutos)
 
 
+def _leer_hora_fin(valor: object, hora: time | None) -> time | None:
+    # Sin inicio no hay rango, y un fin que no va despues del inicio es un
+    # error del modelo: en ambos casos el evento queda con la duracion normal.
+    fin = _leer_hora(valor)
+    if hora is None or fin is None or fin <= hora:
+        return None
+    return fin
+
+
 def _interpretar(respuesta: str, hoy: date) -> TareaExtraida:
     bloque = _BLOQUE_JSON.search(respuesta or "")
     if bloque is None:
@@ -110,11 +120,13 @@ def _interpretar(respuesta: str, hoy: date) -> TareaExtraida:
     if not isinstance(descripcion, str) or not descripcion.strip():
         descripcion = None
 
+    hora = _leer_hora(datos.get("hora"))
     return TareaExtraida(
         es_tarea=True,
         titulo=titulo.strip()[:120],
         fecha=_leer_fecha(datos.get("fecha"), hoy),
-        hora=_leer_hora(datos.get("hora")),
+        hora=hora,
+        hora_fin=_leer_hora_fin(datos.get("hora_fin"), hora),
         descripcion=descripcion.strip()[:500] if descripcion else None,
     )
 
@@ -130,6 +142,9 @@ def _system(ahora: datetime, anterior: TareaExtraida | None) -> str:
             titulo=anterior.titulo,
             fecha=anterior.fecha.isoformat() if anterior.fecha else "sin fecha",
             hora=anterior.hora.strftime("%H:%M") if anterior.hora else "sin hora",
+            hora_fin=(
+                f"hasta las {anterior.hora_fin:%H:%M}" if anterior.hora_fin else "sin hora de fin"
+            ),
         )
     return system
 

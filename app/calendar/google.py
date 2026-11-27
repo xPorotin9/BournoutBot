@@ -158,7 +158,10 @@ def _payload(evento: EventoCalendario, zona_horaria: str) -> dict:
         return cuerpo
 
     inicio = datetime.combine(evento.fecha, evento.hora)
-    fin = inicio + DURACION
+    if evento.hora_fin is not None and evento.hora_fin > evento.hora:
+        fin = datetime.combine(evento.fecha, evento.hora_fin)
+    else:
+        fin = inicio + DURACION
     # La hora va "de pared" mas la zona: Google hace la conversion. Asi no hay
     # que cargar reglas de zona horaria en el servidor.
     cuerpo["start"] = {"dateTime": inicio.isoformat(timespec="seconds"), "timeZone": zona_horaria}

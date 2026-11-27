@@ -43,7 +43,12 @@ def _pedir_vinculacion(
     user: User, tarea: Task, settings: Settings, *, perdido: bool = False
 ) -> str:
     return mensajes.enlace(
-        _url_de_vinculacion(user, settings), tarea.titulo, tarea.fecha, tarea.hora, perdido=perdido
+        _url_de_vinculacion(user, settings),
+        tarea.titulo,
+        tarea.fecha,
+        tarea.hora,
+        tarea.hora_fin,
+        perdido=perdido,
     )
 
 
@@ -68,7 +73,11 @@ async def _registrar(
         return _pedir_vinculacion(user, tarea, settings)
 
     evento = EventoCalendario(
-        titulo=tarea.titulo, fecha=tarea.fecha, hora=tarea.hora, descripcion=tarea.descripcion
+        titulo=tarea.titulo,
+        fecha=tarea.fecha,
+        hora=tarea.hora,
+        hora_fin=tarea.hora_fin,
+        descripcion=tarea.descripcion,
     )
     try:
         evento_id = await calendar.crear_evento(refresh, evento, zona_horaria=settings.zona_horaria)
@@ -95,11 +104,12 @@ def _proponer(session: Session, user: User, extraida: TareaExtraida, settings: S
         titulo=extraida.titulo,
         fecha=extraida.fecha,
         hora=extraida.hora,
+        hora_fin=extraida.hora_fin,
         descripcion=extraida.descripcion,
     )
     if repo.get_google_token(session, user.id) is None:
         return _pedir_vinculacion(user, tarea, settings)
-    return mensajes.propuesta(tarea.titulo, tarea.fecha, tarea.hora)
+    return mensajes.propuesta(tarea.titulo, tarea.fecha, tarea.hora, tarea.hora_fin)
 
 
 async def atender(
@@ -122,7 +132,11 @@ async def atender(
             return mensajes.DESCARTADA
 
         anterior = TareaExtraida(
-            es_tarea=True, titulo=pendiente.titulo, fecha=pendiente.fecha, hora=pendiente.hora
+            es_tarea=True,
+            titulo=pendiente.titulo,
+            fecha=pendiente.fecha,
+            hora=pendiente.hora,
+            hora_fin=pendiente.hora_fin,
         )
         extraida = await extractor.extraer(texto, llm, ahora, anterior=anterior)
     elif extractor.podria_ser_tarea(texto):

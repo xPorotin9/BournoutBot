@@ -15,6 +15,7 @@ class EventoCalendario:
     titulo: str
     fecha: date
     hora: time | None = None
+    hora_fin: time | None = None
     descripcion: str | None = None
 
 

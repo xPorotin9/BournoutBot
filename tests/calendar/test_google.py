@@ -191,3 +191,16 @@ async def test_si_no_hay_red_es_un_error_que_se_puede_reintentar():
 
     with pytest.raises(CalendarError):
         await g.crear_evento("RT", EXAMEN, zona_horaria="America/Lima")
+
+
+async def test_con_hora_de_fin_el_evento_dura_lo_que_dijo_la_persona():
+    estudio = EventoCalendario(
+        titulo="Estudiar", fecha=date(2026, 11, 14), hora=time(9, 0), hora_fin=time(12, 0)
+    )
+    g, http = _google(_respuesta(200, {"access_token": "AT"}), _respuesta(200, {"id": "e"}))
+
+    await g.crear_evento("RT", estudio, zona_horaria="America/Lima")
+
+    cuerpo = http.post.call_args_list[1].kwargs["json"]
+    assert cuerpo["start"]["dateTime"] == "2026-11-14T09:00:00"
+    assert cuerpo["end"]["dateTime"] == "2026-11-14T12:00:00"

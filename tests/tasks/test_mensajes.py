@@ -29,3 +29,9 @@ def test_la_propuesta_explica_como_responder():
 
     assert "sí" in texto.lower()
     assert "no" in texto.lower()
+
+
+def test_el_resumen_usa_la_hora_de_fin_que_dio_la_persona():
+    texto = mensajes.resumen("Estudiar", date(2026, 11, 14), time(9, 0), time(12, 0))
+
+    assert "09:00 a 12:00" in texto

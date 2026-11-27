@@ -122,6 +122,7 @@ def save_propuesta(
     titulo: str,
     fecha: date,
     hora: time | None = None,
+    hora_fin: time | None = None,
     descripcion: str | None = None,
 ) -> Task:
     """Guarda lo que se entendio, a la espera del "si" (HU-09).
@@ -134,7 +135,14 @@ def save_propuesta(
         .where(Task.user_id == user_id, Task.estado == EstadoTarea.PROPUESTA)
         .values(estado=EstadoTarea.DESCARTADA)
     )
-    tarea = Task(user_id=user_id, titulo=titulo, fecha=fecha, hora=hora, descripcion=descripcion)
+    tarea = Task(
+        user_id=user_id,
+        titulo=titulo,
+        fecha=fecha,
+        hora=hora,
+        hora_fin=hora_fin,
+        descripcion=descripcion,
+    )
     session.add(tarea)
     session.commit()
     return tarea

@@ -4,7 +4,7 @@ Desarrollo: SQLite local. Piloto: Supabase (PostgreSQL). La unica diferencia
 es `DATABASE_URL`; el resto del codigo no distingue entre uno y otro.
 """
 
-from sqlalchemy import Engine, create_engine
+from sqlalchemy import Engine, create_engine, inspect, text
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -25,7 +25,24 @@ def make_engine(url: str) -> Engine:
 
     engine = create_engine(url, **opciones)
     Base.metadata.create_all(engine)
+    _agregar_columnas_nuevas(engine)
     return engine
+
+
+# Columnas agregadas cuando ya habia bases en uso. `create_all` crea las tablas
+# que faltan pero no las columnas, asi que se agregan aqui. Todas aceptan NULL,
+# por eso las filas que ya existian no necesitan un valor.
+_COLUMNAS_NUEVAS = {"tasks": {"hora_fin": "TIME"}}
+
+
+def _agregar_columnas_nuevas(engine: Engine) -> None:
+    inspector = inspect(engine)
+    with engine.begin() as conexion:
+        for tabla, columnas in _COLUMNAS_NUEVAS.items():
+            existentes = {c["name"] for c in inspector.get_columns(tabla)}
+            for nombre, tipo in columnas.items():
+                if nombre not in existentes:
+                    conexion.execute(text(f"ALTER TABLE {tabla} ADD COLUMN {nombre} {tipo}"))
 
 
 def make_session_factory(engine: Engine) -> sessionmaker[Session]:

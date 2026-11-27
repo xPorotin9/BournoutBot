@@ -153,3 +153,59 @@ async def test_una_correccion_le_muestra_al_modelo_la_propuesta_anterior():
     assert r.hora == time(11, 0)
     assert "Examen de cálculo" in llm.calls[0].system
     assert "10:00" in llm.calls[0].system
+
+
+# --- hora de fin -------------------------------------------------------------
+
+
+async def test_extrae_la_hora_de_fin_cuando_la_persona_dice_hasta_cuando():
+    llm = FakeLLM(
+        [
+            '{"es_tarea": true, "titulo": "Estudiar para el parcial", "fecha": "2026-11-14", '
+            '"hora": "09:00", "hora_fin": "12:00", "descripcion": null}'
+        ]
+    )
+
+    r = await extractor.extraer("mañana estudio de 9 hasta mediodía", llm, AHORA)
+
+    assert r.hora == time(9, 0)
+    assert r.hora_fin == time(12, 0)
+
+
+async def test_el_modelo_sabe_que_mediodia_son_las_12():
+    llm = FakeLLM(['{"es_tarea": false}'])
+
+    await extractor.extraer("mañana de 9 hasta mediodía", llm, AHORA)
+
+    system = llm.calls[0].system
+    assert "hora_fin" in system
+    assert "12:00" in system
+
+
+@pytest.mark.parametrize("hora_fin", ['"08:00"', '"09:00"', '"25:00"', "null", '"tarde"'])
+async def test_una_hora_de_fin_imposible_se_ignora(hora_fin):
+    llm = FakeLLM(
+        [
+            '{"es_tarea": true, "titulo": "Estudiar", "fecha": "2026-11-14", '
+            f'"hora": "09:00", "hora_fin": {hora_fin}}}'
+        ]
+    )
+
+    r = await extractor.extraer("mañana estudio a las 9", llm, AHORA)
+
+    assert r.hora == time(9, 0)
+    assert r.hora_fin is None
+
+
+async def test_sin_hora_de_inicio_no_hay_hora_de_fin():
+    llm = FakeLLM(
+        [
+            '{"es_tarea": true, "titulo": "Estudiar", "fecha": "2026-11-14", '
+            '"hora": null, "hora_fin": "12:00"}'
+        ]
+    )
+
+    r = await extractor.extraer("mañana estudio", llm, AHORA)
+
+    assert r.hora is None
+    assert r.hora_fin is None

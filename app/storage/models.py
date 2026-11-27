@@ -101,6 +101,7 @@ class Task(Base):
     descripcion: Mapped[str | None] = mapped_column(Text, default=None)
     fecha: Mapped[date] = mapped_column(Date)
     hora: Mapped[time | None] = mapped_column(Time, default=None)
+    hora_fin: Mapped[time | None] = mapped_column(Time, default=None)
     estado: Mapped[EstadoTarea] = mapped_column(Enum(EstadoTarea), default=EstadoTarea.PROPUESTA)
     google_event_id: Mapped[str | None] = mapped_column(String(255), default=None)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_ahora)

@@ -345,3 +345,35 @@ async def test_los_mensajes_de_tareas_no_entran_al_historial_emocional(
     await _enviar(session, "sí", llm, config, cal)
 
     assert repo.get_recent_history(session, vinculado.id, 50) == []
+
+
+# --- hora de fin -------------------------------------------------------------
+
+ESTUDIO = (
+    '{"es_tarea": true, "titulo": "Estudiar", "fecha": "2026-11-14", '
+    '"hora": "09:00", "hora_fin": "12:00", "descripcion": null}'
+)
+
+
+async def test_de_9_hasta_mediodia_se_propone_y_agenda_de_9_a_12(session, vinculado, config, cal):
+    llm = FakeLLM([SIN_CRISIS, ESTUDIO, SIN_CRISIS])
+
+    r = await _enviar(session, "mañana estudio de 9 hasta mediodía", llm, config, cal)
+    assert "09:00 a 12:00" in r.texto
+
+    await _enviar(session, "sí", llm, config, cal)
+    evento = cal.eventos[0][1]
+    assert evento.hora == time(9, 0)
+    assert evento.hora_fin == time(12, 0)
+
+
+async def test_una_correccion_conserva_la_hora_de_fin(session, vinculado, config, cal):
+    corregida = ESTUDIO.replace("Estudiar", "Estudiar cálculo")
+    llm = FakeLLM([SIN_CRISIS, ESTUDIO, SIN_CRISIS, corregida, SIN_CRISIS])
+    await _enviar(session, "mañana estudio de 9 hasta mediodía", llm, config, cal)
+
+    await _enviar(session, "es de cálculo", llm, config, cal)
+    assert "hasta las 12:00" in llm.calls[3].system
+
+    await _enviar(session, "sí", llm, config, cal)
+    assert cal.eventos[0][1].hora_fin == time(12, 0)
