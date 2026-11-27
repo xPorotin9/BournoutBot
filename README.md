@@ -45,15 +45,30 @@ Lo que el bot hace hoy por WhatsApp:
 
 Todo cambio en el calendario espera un *sí* antes de hacerse.
 
-## Métricas de uso (HU-15)
+## Páginas web
 
-`GET /estadisticas` devuelve solo conteos, en JSON: estudiantes por estado del
-consentimiento, mensajes por emoción, uso de la agenda (propuestas,
-confirmadas, descartadas, canceladas, recordatorios), crisis por tipo, y todo
-eso por semana (lunes a domingo, hora de Lima). Nunca texto, ids ni códigos de
-usuario.
+| Dirección | Para quién | Qué muestra |
+|---|---|---|
+| `/` | Público | Qué es el bot, con la mascota animada y el botón para escribirle por WhatsApp |
+| `/privacidad` | Público | Política de privacidad (Meta la exige) |
+| `/admin` | Investigador, con usuario y contraseña | Dashboard de uso (HU-15) |
+| `/admin/estadisticas.csv` y `.json` | Investigador | Los mismos conteos, para Excel o análisis |
 
-Si se define `ESTADISTICAS_CLAVE`, la dirección pide `?clave=...`.
+Todas tienen modo oscuro y respetan *reducir movimiento*. Una dirección que no
+existe muestra una página amable en vez de un error.
+
+### Panel del investigador (HU-15)
+
+Solo conteos: estudiantes por estado del consentimiento, mensajes por emoción,
+uso de la agenda (propuestas, confirmadas, descartadas, canceladas,
+recordatorios), crisis por tipo, y todo eso por semana (lunes a domingo, hora
+de Lima). Nunca texto, ids ni códigos de usuario.
+
+El usuario y la contraseña van en `ADMIN_USUARIO` y `ADMIN_CLAVE`; sin las dos,
+el panel queda cerrado. Al entrar se usa una cookie firmada con `TOKEN_SECRET`
+que vence en 8 horas, y tras 5 intentos fallidos desde una misma dirección hay
+que esperar 15 minutos. El CSV va separado por punto y coma, para que Excel en
+español lo abra en columnas.
 
 ## Despliegue
 
@@ -224,9 +239,13 @@ GET /recordatorios (cron-job.org, cada 10 min)
       |
   app/tasks/recordatorios.py   HU-13: avisa lo que empieza en la próxima hora
 
-GET /estadisticas
+GET /admin (con usuario y contraseña)
       |
   app/metricas.py              HU-15: solo conteos, por semana
+
+GET /, /privacidad, /admin
+      |
+  app/web/                     páginas, mascota y estilos (modo claro y oscuro)
 ```
 
 ## Privacidad (RNF-0003, Ley N.º 29733)

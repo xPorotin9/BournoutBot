@@ -130,3 +130,25 @@ def resumen(session: Session, zona_horaria: str = "America/Lima") -> dict:
         "crisis": _crisis(session),
         "por_semana": _por_semana(session, ZoneInfo(zona_horaria)),
     }
+
+
+def a_csv(datos: dict) -> str:
+    """El resumen como CSV para Excel: separado por punto y coma (Excel en
+    espanol) y con BOM, para que las tildes se vean bien al abrirlo."""
+    filas = [["semana_desde", "mensajes", "estudiantes_activos", "propuestas_agenda", "crisis"]]
+    filas += [
+        [s["semana"], s["mensajes"], s["estudiantes_activos"], s["propuestas_agenda"], s["crisis"]]
+        for s in datos["por_semana"]
+    ]
+    filas.append([])
+    filas.append(["indicador", "valor"])
+    for grupo in ("usuarios", "agenda"):
+        filas += [[f"{grupo}.{k}", v] for k, v in datos[grupo].items()]
+    filas.append(["mensajes.de_estudiantes", datos["mensajes"]["de_estudiantes"]])
+    filas += [
+        [f"mensajes.emocion.{k}", v] for k, v in sorted(datos["mensajes"]["por_emocion"].items())
+    ]
+    filas.append(["crisis.total", datos["crisis"]["total"]])
+    filas.append(["crisis.estudiantes_distintos", datos["crisis"]["estudiantes_distintos"]])
+    filas += [[f"crisis.tipo.{k}", v] for k, v in sorted(datos["crisis"]["por_tipo"].items())]
+    return "\ufeff" + "\r\n".join(";".join(str(c) for c in fila) for fila in filas) + "\r\n"

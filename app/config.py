@@ -37,8 +37,12 @@ class Settings(BaseSettings):
     privacy_salt: str = "cambiar-antes-del-piloto"
     contacto_psicologia_univ: str = "el servicio de apoyo psicologico de la universidad"
 
-    # Si se define, GET /estadisticas exige ?clave= (HU-15). Vacia: abierta.
-    estadisticas_clave: str = ""
+    # Panel del investigador (/admin). Sin las dos, el panel queda cerrado.
+    admin_usuario: str = ""
+    admin_clave: str = ""
+
+    # Numero del bot para el boton "Escribele por WhatsApp" (solo digitos).
+    numero_bot: str = ""
 
     # Contacto que aparece en la politica de privacidad publica (/privacidad).
     contacto_investigador: str = ""
@@ -60,6 +64,11 @@ class Settings(BaseSettings):
         return bool(
             self.google_client_id and self.google_client_secret and self.google_redirect_uri
         )
+
+    @property
+    def enlace_whatsapp(self) -> str | None:
+        digitos = "".join(c for c in self.numero_bot if c.isdigit())
+        return f"https://wa.me/{digitos}?text=Hola" if digitos else None
 
     @property
     def url_publica(self) -> str:

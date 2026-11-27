@@ -56,3 +56,6 @@ select = ["E", "F", "I", "UP", "B", "W"]
 # que el modelo lee, asi que se dejan tal cual estan escritos.
 "app/emotional/prompts.py" = ["E501"]
 "app/tasks/prompts.py" = ["E501"]
+# CSS y HTML de las paginas web: partirlos a 100 columnas los haria ilegibles.
+"app/web/*" = ["E501"]
+"app/politica.py" = ["E501"]

@@ -8,20 +8,10 @@ comite de etica antes del piloto.
 
 from html import escape
 
-_PLANTILLA = """<!doctype html>
-<html lang="es">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Política de privacidad — Chatbot de apoyo emocional y organización de tareas</title>
-<style>
-  body {{ font-family: system-ui, sans-serif; max-width: 42rem; margin: 2rem auto;
-         padding: 0 1rem; line-height: 1.6; color: #1f2328; background: #fff; }}
-  h1 {{ font-size: 1.6rem; }}
-  h2 {{ font-size: 1.15rem; margin-top: 2rem; }}
-</style>
-</head>
-<body>
+from app.web.paginas import PIE, cabecera, documento
+
+_CUERPO = """
+<article class="contenedor tarjeta politica" style="max-width:820px;margin-top:8px">
 <h1>Política de privacidad</h1>
 <p>Chatbot de WhatsApp de apoyo emocional y organización de tareas para estudiantes
 de la Universidad La Salle de Arequipa. Es parte de un proyecto de tesis de
@@ -70,8 +60,7 @@ según su propia política.</p>
 <h2>Tus derechos</h2>
 <p>Puedes pedir acceder a tus datos, corregirlos o borrarlos, y retirar tu
 consentimiento en cualquier momento. {contacto}</p>
-</body>
-</html>
+</article>
 """
 
 
@@ -80,4 +69,8 @@ def pagina(contacto_investigador: str) -> str:
         contacto = f"Escribe a {escape(contacto_investigador)}."
     else:
         contacto = "Pídelo escribiéndole al chatbot y el investigador se encarga."
-    return _PLANTILLA.format(contacto=contacto)
+    contenido = _CUERPO.format(contacto=contacto)
+    return documento(
+        "Política de privacidad — BournoutBot",
+        cabecera([("Inicio", "/")]) + contenido + PIE,
+    )

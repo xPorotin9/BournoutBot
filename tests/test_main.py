@@ -246,20 +246,129 @@ def test_get_recordatorios_responde_cuantos_envio(client):
     assert r.json() == {"enviados": 0}
 
 
-# --- HU-15: GET /estadisticas -----------------------------------------------
+# --- HU-15: panel del investigador (/admin) -----------------------------------
 
 
-def test_estadisticas_devuelve_solo_conteos(client):
-    r = client.get("/estadisticas")
+def _con_admin(config):
+    config.admin_usuario = "JoMachaca"
+    config.admin_clave = "clave-de-prueba*"
+
+
+def _entrar(client, usuario="JoMachaca", clave="clave-de-prueba*"):
+    return client.post(
+        "/admin/login",
+        data={"usuario": usuario, "clave": clave},
+        follow_redirects=False,
+    )
+
+
+def test_la_direccion_antigua_de_estadisticas_lleva_al_panel(client):
+    r = client.get("/estadisticas", follow_redirects=False)
+
+    assert r.status_code == 307
+    assert r.headers["location"] == "/admin"
+
+
+def test_sin_sesion_el_panel_pide_usuario_y_contrasena(client, config):
+    _con_admin(config)
+
+    r = client.get("/admin")
 
     assert r.status_code == 200
-    datos = r.json()
+    assert "Contraseña" in r.text
+    assert "Estadísticas de uso" not in r.text
+
+
+def test_con_credenciales_correctas_entra_y_ve_los_conteos(client, config):
+    _con_admin(config)
+
+    r = _entrar(client)
+    assert r.status_code == 303
+    assert "httponly" in r.headers["set-cookie"].lower()
+
+    panel = client.get("/admin")
+    assert "Estadísticas de uso" in panel.text
+    assert "Hola, JoMachaca" in panel.text
+
+
+def test_con_credenciales_incorrectas_no_entra(client, config):
+    _con_admin(config)
+
+    r = _entrar(client, clave="otra")
+
+    assert r.status_code == 401
+    assert "incorrectos" in r.text
+    assert "Estadísticas de uso" not in client.get("/admin").text
+
+
+def test_sin_credenciales_configuradas_el_panel_queda_cerrado(client, config):
+    config.admin_usuario = ""
+    config.admin_clave = ""
+
+    assert _entrar(client, usuario="", clave="").status_code == 503
+
+
+def test_tras_cinco_intentos_fallidos_espera(client, config):
+    _con_admin(config)
+    for _ in range(5):
+        _entrar(client, clave="mal")
+
+    r = _entrar(client)
+
+    assert r.status_code == 429
+
+
+def test_las_descargas_piden_sesion(client, config):
+    _con_admin(config)
+
+    assert client.get("/admin/estadisticas.json").status_code == 401
+    assert client.get("/admin/estadisticas.csv", follow_redirects=False).status_code == 303
+
+
+def test_con_sesion_se_descarga_el_csv_y_el_json(client, config):
+    _con_admin(config)
+    _entrar(client)
+
+    csv = client.get("/admin/estadisticas.csv")
+    assert csv.headers["content-type"].startswith("text/csv")
+    assert "attachment" in csv.headers["content-disposition"]
+    assert csv.text.lstrip("﻿").startswith("semana_desde;mensajes")
+
+    datos = client.get("/admin/estadisticas.json").json()
     assert set(datos) >= {"usuarios", "mensajes", "agenda", "crisis", "por_semana"}
 
 
-def test_con_clave_configurada_las_estadisticas_la_piden(client, config):
-    config.estadisticas_clave = "clave-de-prueba"
+def test_cerrar_sesion_borra_la_cookie(client, config):
+    _con_admin(config)
+    _entrar(client)
 
-    assert client.get("/estadisticas").status_code == 403
-    assert client.get("/estadisticas?clave=otra").status_code == 403
-    assert client.get("/estadisticas?clave=clave-de-prueba").status_code == 200
+    client.post("/admin/salir", follow_redirects=False)
+
+    assert "Estadísticas de uso" not in client.get("/admin").text
+
+
+# --- paginas publicas ----------------------------------------------------------
+
+
+def test_el_inicio_explica_el_bot_y_enlaza_whatsapp(client, config):
+    config.numero_bot = "+1 555 192 9828"
+
+    r = client.get("/")
+
+    assert r.status_code == 200
+    assert "https://wa.me/15551929828?text=Hola" in r.text
+    assert "/admin" not in r.text
+
+
+def test_una_direccion_que_no_existe_muestra_una_pagina_amable(client):
+    r = client.get("/no-existe")
+
+    assert r.status_code == 404
+    assert "aquí no hay nada" in r.text
+
+
+def test_abrir_el_webhook_en_el_navegador_no_muestra_un_texto_seco(client):
+    r = client.get("/webhook")
+
+    assert r.status_code == 403
+    assert r.headers["content-type"].startswith("text/html")

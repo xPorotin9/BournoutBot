@@ -49,3 +49,9 @@ services:
         sync: false
       - key: CONTACTO_PSICOLOGIA_UNIV
         sync: false
+      - key: NUMERO_BOT
+        value: "15551929828"
+      - key: ADMIN_USUARIO
+        sync: false
+      - key: ADMIN_CLAVE
+        sync: false

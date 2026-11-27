@@ -3,9 +3,12 @@
     GET  /webhook   verificacion que hace Meta al configurar la URL
     POST /webhook   mensajes entrantes
 
-Registro anonimizado de uso (HU-15), solo conteos:
+Paginas web (inicio publico y panel del investigador con usuario y clave):
 
-    GET  /estadisticas            usuarios, mensajes, agenda y crisis por semana
+    GET  /                          que es el bot
+    GET  /admin                     estadisticas de uso (HU-15), solo conteos
+    POST /admin/login, /admin/salir
+    GET  /admin/estadisticas.csv    y .json, para sacar resultados
 
 Recordatorios (HU-13), llamado por cron-job.org cada 10 minutos:
 
@@ -32,11 +35,19 @@ import logging
 from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import Annotated
+from urllib.parse import parse_qs
 from zoneinfo import ZoneInfo
 
 from fastapi import BackgroundTasks, Depends, FastAPI, Query, Request
-from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
+from fastapi.responses import (
+    HTMLResponse,
+    JSONResponse,
+    PlainTextResponse,
+    RedirectResponse,
+    Response,
+)
 from sqlalchemy.orm import Session, sessionmaker
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app import deps, metricas
 from app.calendar import seguridad
@@ -51,6 +62,7 @@ from app.router import procesar_mensaje
 from app.storage import repo
 from app.storage.models import EstadoOnboarding
 from app.tasks import recordatorios
+from app.web import paginas, sesion
 from app.whatsapp.client import WhatsAppClient
 from app.whatsapp.dedup import MemoriaDeMensajes
 from app.whatsapp.payloads import MensajeEntrante, extraer_mensajes
@@ -69,10 +81,24 @@ CalendarDep = Annotated[CalendarProvider | None, Depends(deps.get_calendar)]
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     app.state.mensajes_vistos = MemoriaDeMensajes()
+    app.state.intentos_admin = sesion.Limitador()
     yield
 
 
 app = FastAPI(title="Chatbot de apoyo emocional y organizacion de tareas", lifespan=lifespan)
+
+
+@app.exception_handler(StarletteHTTPException)
+async def pagina_de_error(request: Request, exc: StarletteHTTPException):
+    """Una direccion que no existe muestra al robot, no un JSON."""
+    if exc.status_code == 404 and request.method == "GET":
+        return HTMLResponse(paginas.no_encontrado(), status_code=404)
+    return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
+
+
+@app.get("/", response_class=HTMLResponse)
+async def inicio(settings: SettingsDep) -> str:
+    return paginas.inicio(settings.enlace_whatsapp, settings.contacto_psicologia_univ)
 
 
 @app.get("/salud")
@@ -96,6 +122,9 @@ async def verificar(
     """Meta llama aqui una vez, al guardar la URL del webhook."""
     if hub_mode == "subscribe" and hub_verify_token == settings.whatsapp_verify_token:
         return PlainTextResponse(hub_challenge or "")
+    if hub_mode is None:
+        # Alguien la abrio en el navegador: se le explica en vez de un texto seco.
+        return HTMLResponse(paginas.no_encontrado(), status_code=403)
     return PlainTextResponse("verificacion fallida", status_code=403)
 
 
@@ -167,16 +196,92 @@ def _guardar_numero_si_acepto(
         )
 
 
-# --- Registro anonimizado de uso (HU-15) -------------------------------------
+# --- Panel del investigador: estadisticas de uso (HU-15) ------------------------
+
+
+def _admin_actual(request: Request, settings: Settings) -> str | None:
+    if not sesion.configurado(settings):
+        return None
+    return sesion.leer(request.cookies.get(sesion.COOKIE), settings.token_secret)
 
 
 @app.get("/estadisticas")
-async def estadisticas(settings: SettingsDep, factory: FactoryDep, clave: str = ""):
-    """Solo conteos para la tesis: nunca texto, ids ni codigos de usuario."""
-    if settings.estadisticas_clave and clave != settings.estadisticas_clave:
-        return PlainTextResponse("clave incorrecta", status_code=403)
+async def estadisticas_antigua() -> RedirectResponse:
+    """La direccion publica de antes: ahora el panel pide usuario y clave."""
+    return RedirectResponse("/admin", status_code=307)
+
+
+@app.get("/admin", response_class=HTMLResponse)
+async def admin(request: Request, settings: SettingsDep, factory: FactoryDep) -> str:
+    usuario = _admin_actual(request, settings)
+    if usuario is None:
+        return paginas.login()
+    with factory() as session:
+        datos = metricas.resumen(session, zona_horaria=settings.zona_horaria)
+    return paginas.admin(datos, usuario)
+
+
+@app.post("/admin/login")
+async def admin_login(request: Request, settings: SettingsDep):
+    campos = parse_qs((await request.body()).decode("utf-8", "replace"))
+    usuario = campos.get("usuario", [""])[0].strip()
+    clave = campos.get("clave", [""])[0]
+    origen = request.client.host if request.client else "desconocido"
+    limitador: sesion.Limitador = request.app.state.intentos_admin
+
+    if not sesion.configurado(settings):
+        return HTMLResponse(paginas.login("El panel todavía no está configurado."), status_code=503)
+    if limitador.bloqueado(origen):
+        return HTMLResponse(
+            paginas.login("Demasiados intentos. Espera unos minutos.", usuario), status_code=429
+        )
+    if not sesion.credenciales_validas(usuario, clave, settings):
+        limitador.fallo(origen)
+        logger.warning("intento fallido de entrar al panel")
+        return HTMLResponse(
+            paginas.login("Usuario o contraseña incorrectos.", usuario), status_code=401
+        )
+
+    limitador.exito(origen)
+    respuesta = RedirectResponse("/admin", status_code=303)
+    respuesta.set_cookie(
+        sesion.COOKIE,
+        sesion.crear(usuario, settings.token_secret),
+        max_age=sesion.DURACION_SEGUNDOS,
+        httponly=True,
+        samesite="lax",
+        secure=settings.url_publica.startswith("https"),
+        path="/",
+    )
+    return respuesta
+
+
+@app.post("/admin/salir")
+async def admin_salir() -> RedirectResponse:
+    respuesta = RedirectResponse("/", status_code=303)
+    respuesta.delete_cookie(sesion.COOKIE, path="/")
+    return respuesta
+
+
+@app.get("/admin/estadisticas.json")
+async def estadisticas_json(request: Request, settings: SettingsDep, factory: FactoryDep):
+    if _admin_actual(request, settings) is None:
+        return JSONResponse({"detail": "inicia sesion en /admin"}, status_code=401)
     with factory() as session:
         return metricas.resumen(session, zona_horaria=settings.zona_horaria)
+
+
+@app.get("/admin/estadisticas.csv")
+async def estadisticas_csv(request: Request, settings: SettingsDep, factory: FactoryDep):
+    if _admin_actual(request, settings) is None:
+        return RedirectResponse("/admin", status_code=303)
+    with factory() as session:
+        datos = metricas.resumen(session, zona_horaria=settings.zona_horaria)
+    return Response(
+        metricas.a_csv(datos),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="bournoutbot-estadisticas.csv"'},
+    )
 
 
 # --- Recordatorios (HU-13) ------------------------------------------------------
@@ -203,15 +308,7 @@ async def enviar_recordatorios(
 
 
 def _pagina(titulo: str, detalle: str, status_code: int = 200) -> HTMLResponse:
-    html = (
-        '<!doctype html><html lang="es"><head><meta charset="utf-8">'
-        '<meta name="viewport" content="width=device-width, initial-scale=1">'
-        f"<title>{titulo}</title></head>"
-        '<body style="font-family:system-ui,sans-serif;max-width:28rem;margin:18vh auto;'
-        'padding:0 1.5rem;text-align:center;color:#222">'
-        f'<h1 style="font-size:1.4rem">{titulo}</h1><p>{detalle}</p></body></html>'
-    )
-    return HTMLResponse(html, status_code=status_code)
+    return HTMLResponse(paginas.aviso(titulo, detalle, pose="pensando"), status_code=status_code)
 
 
 _ENLACE_INVALIDO = (
@@ -265,8 +362,4 @@ async def google_callback(
     with factory() as session:
         repo.save_google_token(session, user_id, seguridad.cifrar(refresh, settings.token_secret))
 
-    return _pagina(
-        "¡Listo! Tu calendario quedó vinculado",
-        "Ya puedes cerrar esta página y volver a WhatsApp. "
-        "Respóndele <b>sí</b> al asistente para que agende tu tarea.",
-    )
+    return HTMLResponse(paginas.vinculado(settings.enlace_whatsapp))
