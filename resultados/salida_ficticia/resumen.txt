@@ -1,0 +1,92 @@
+== PARTICIPACIÓN ==
+Inscritos: 18 | Completaron post: 16 | Abandono: 2 (11.1%)
+  sexo: {'F': 14, 'M': 4}
+  edad: media 22.4 (DE 2.3), rango 18-25
+  ciclo: media 7.2 (DE 1.8), rango 4-10
+
+== CONFIABILIDAD (alfa de Cronbach) ==
+Instrumento  Ítems  Alfa
+    BAT pre     12 0.895
+   BAT post     12 0.860
+        SUS     10 0.903
+
+== BAT DESCRIPTIVA ==
+              Variable Momento  n  Media   DE  Mediana  Mín  Máx
+           Agotamiento     Pre 16   3.25 0.77     3.17 2.33 4.33
+           Agotamiento    Post 16   2.96 0.58     3.00 1.67 4.00
+Distanciamiento mental     Pre 16   2.83 0.30     2.83 2.33 3.33
+Distanciamiento mental    Post 16   2.40 0.46     2.33 1.33 3.00
+   Deterioro cognitivo     Pre 16   3.06 0.59     3.33 2.00 4.00
+   Deterioro cognitivo    Post 16   2.60 0.56     2.67 1.33 3.33
+   Deterioro emocional     Pre 16   2.81 0.47     2.83 2.00 3.67
+   Deterioro emocional    Post 16   2.17 0.47     2.33 1.33 3.00
+             BAT total     Pre 16   2.99 0.47     3.00 2.17 3.67
+             BAT total    Post 16   2.53 0.44     2.58 1.42 3.25
+
+== BAT INFERENCIAL ==
+              Variable  Normalidad (S-W p)    Prueba  Estadístico      p Tamaño efecto  Dif. media
+           Agotamiento              0.0359  Wilcoxon       9.5000 0.0660      r = 0.65     -0.2917
+Distanciamiento mental              0.0797 t pareada      -4.2000 0.0008      d = 1.05     -0.4375
+   Deterioro cognitivo              0.4323 t pareada      -3.6667 0.0023      d = 0.92     -0.4583
+   Deterioro emocional              0.0357  Wilcoxon       0.0000 0.0009      r = 1.00     -0.6458
+             BAT total              0.2666 t pareada      -5.2048 0.0001      d = 1.30     -0.4583
+Bajaron su puntaje BAT: 15 de 16
+
+== SUS ==
+ n  Media     DE  Mediana  Mín  Máx  IC95 inf  IC95 sup  t vs 68     p Adjetivo (Bangor)
+16 69.688 13.598    71.25 50.0 95.0    62.442    76.933    0.496 0.627    Aceptable (OK)
+Por categoría: {'Aceptable (OK)': 7, 'Bueno': 6, 'Pobre': 2, 'Excelente': 1}
+
+== USO (por participante) ==
+         Indicador  n  Media    DE  Mediana  Mín  Máx
+          mensajes 18  49.00 26.37     50.0    2   92
+      dias_activos 18  12.11  6.35     11.5    1   23
+ tareas_propuestas 18   6.50  6.55      4.5    0   23
+tareas_confirmadas 18   4.89  5.02      3.0    0   17
+Total mensajes de estudiantes: 882 | Tareas propuestas: 117 | confirmadas: 88 (75.2%)
+Eventos de crisis derivados: 2 (usuarios distintos: 2)
+
+== USO SEMANAL ==
+        usuarios_activos  mensajes  tareas  retencion_%
+semana                                                 
+1                     18       257      30        100.0
+2                     16       210      31         88.9
+3                     14       253      35         77.8
+4                     15       162      21         83.3
+
+== ESTADOS EMOCIONALES DETECTADOS ==
+             Mensajes     %
+emocion                    
+estres            243  27.6
+ansiedad          156  17.7
+cansancio         141  16.0
+positivo           95  10.8
+frustracion        91  10.3
+neutro             81   9.2
+tristeza           75   8.5
+
+Mensajes por franja horaria: {'00-06 h': 0, '06-12 h': 156, '12-18 h': 277, '18-24 h': 449}
+
+== CORRELACIONES (Spearman) ==
+  mensajes vs cambio_BAT: rho = -0.788, p = 0.0003
+  dias_activos vs cambio_BAT: rho = -0.793, p = 0.0003
+  tareas_confirmadas vs cambio_BAT: rho = -0.805, p = 0.0002
+  SUS vs cambio_BAT: rho = -0.027, p = 0.9196
+
+== ABIERTA: que_te_ayudo ==
+que_te_ayudo
+agendar tareas solo escribiendo                   6
+me ayudo a ordenar mis entregas de la semana      5
+que me recordara los examenes en el calendario    2
+poder desahogarme a la hora que sea               1
+me calmaba un poco cuando estaba estresado        1
+que respondia rapido y sin juzgar                 1
+
+== ABIERTA: que_mejorarias ==
+que_mejorarias
+no entendia bien cuando ponia la fecha como 'el otro jueves'    5
+tuve que vincular google calendar dos veces                     4
+nada en especial                                                3
+a veces respondia muy largo                                     2
+a veces se demoraba en contestar                                1
+repetia algunas frases                                          1
