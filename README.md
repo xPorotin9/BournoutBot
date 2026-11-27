@@ -28,9 +28,9 @@ docs/
 | 1 | Arquitectura y webhook | webhook implementado en el Sprint 2 |
 | 2 | Módulo de apoyo emocional | **completo** — fases 0 a 8 |
 | 3 | Extracción de tareas y Google Calendar | **completo** — HU-08 a HU-12 |
-| 4 | Integración de los tres módulos, recordatorios | **en curso** — HU-13 lista; faltan HU-14 y HU-15 |
+| 4 | Integración de los tres módulos, recordatorios | **completo** — HU-13, HU-14 y HU-15 |
 
-Historias cerradas: HU-01 a HU-13, HU-16, HU-17.
+Historias cerradas: las 17 del backlog (HU-01 a HU-17).
 Casos de prueba PU-01 a PU-14 cubiertos.
 
 Lo que el bot hace hoy por WhatsApp:
@@ -40,8 +40,20 @@ Lo que el bot hace hoy por WhatsApp:
 - Modificar lo agendado: *«pasa el parcial a las 5»*.
 - Cancelar lo agendado: *«ya no tengo la reunión del jueves»*.
 - Recordar cada compromiso una hora antes (los de todo el día, esa mañana).
+- Orientar, sin resolverlo, cuando le piden algo fuera de su alcance
+  (*«explícame las derivadas»*).
 
 Todo cambio en el calendario espera un *sí* antes de hacerse.
+
+## Métricas de uso (HU-15)
+
+`GET /estadisticas` devuelve solo conteos, en JSON: estudiantes por estado del
+consentimiento, mensajes por emoción, uso de la agenda (propuestas,
+confirmadas, descartadas, canceladas, recordatorios), crisis por tipo, y todo
+eso por semana (lunes a domingo, hora de Lima). Nunca texto, ids ni códigos de
+usuario.
+
+Si se define `ESTADISTICAS_CLAVE`, la dirección pide `?clave=...`.
 
 ## Despliegue
 
@@ -201,9 +213,9 @@ mensaje de WhatsApp
   app/router.py
       |- onboarding    HU-17 -> HU-16 -> HU-03; sin consentimiento no se guarda nada
       |- crisis        HU-07; filtro local primero, LLM después
-      |- fuera de alcance   provisional, HU-14 lo cierra en el Sprint 4
+      |- fuera de alcance   HU-14; lista de frases obvias, sin llamar al LLM
       |- tareas        HU-08 a HU-12: crear, modificar o cancelar, siempre con un "sí"
-      |- clasificador  HU-04
+      |- clasificador  HU-04 y, en la misma llamada, fuera de alcance (HU-14)
       |- responder     HU-05, HU-06; usa los últimos N mensajes
       |
   app/whatsapp/client.py     envía la respuesta
@@ -211,6 +223,10 @@ mensaje de WhatsApp
 GET /recordatorios (cron-job.org, cada 10 min)
       |
   app/tasks/recordatorios.py   HU-13: avisa lo que empieza en la próxima hora
+
+GET /estadisticas
+      |
+  app/metricas.py              HU-15: solo conteos, por semana
 ```
 
 ## Privacidad (RNF-0003, Ley N.º 29733)

@@ -3,6 +3,10 @@
     GET  /webhook   verificacion que hace Meta al configurar la URL
     POST /webhook   mensajes entrantes
 
+Registro anonimizado de uso (HU-15), solo conteos:
+
+    GET  /estadisticas            usuarios, mensajes, agenda y crisis por semana
+
 Recordatorios (HU-13), llamado por cron-job.org cada 10 minutos:
 
     GET  /recordatorios           avisa de lo que empieza en la proxima hora
@@ -34,7 +38,7 @@ from fastapi import BackgroundTasks, Depends, FastAPI, Query, Request
 from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
 from sqlalchemy.orm import Session, sessionmaker
 
-from app import deps
+from app import deps, metricas
 from app.calendar import seguridad
 from app.calendar.base import CalendarError, CalendarProvider
 from app.config import Settings
@@ -161,6 +165,18 @@ def _guardar_numero_si_acepto(
         repo.guardar_numero_cifrado(
             session, user.id, seguridad.cifrar(numero, settings.token_secret)
         )
+
+
+# --- Registro anonimizado de uso (HU-15) -------------------------------------
+
+
+@app.get("/estadisticas")
+async def estadisticas(settings: SettingsDep, factory: FactoryDep, clave: str = ""):
+    """Solo conteos para la tesis: nunca texto, ids ni codigos de usuario."""
+    if settings.estadisticas_clave and clave != settings.estadisticas_clave:
+        return PlainTextResponse("clave incorrecta", status_code=403)
+    with factory() as session:
+        return metricas.resumen(session, zona_horaria=settings.zona_horaria)
 
 
 # --- Recordatorios (HU-13) ------------------------------------------------------

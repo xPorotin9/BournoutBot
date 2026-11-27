@@ -37,6 +37,9 @@ class Settings(BaseSettings):
     privacy_salt: str = "cambiar-antes-del-piloto"
     contacto_psicologia_univ: str = "el servicio de apoyo psicologico de la universidad"
 
+    # Si se define, GET /estadisticas exige ?clave= (HU-15). Vacia: abierta.
+    estadisticas_clave: str = ""
+
     # Contacto que aparece en la politica de privacidad publica (/privacidad).
     contacto_investigador: str = ""
 

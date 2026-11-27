@@ -1,6 +1,6 @@
 [project]
 name = "chatbot-burnout"
-version = "0.2.0b1"
+version = "0.3.0b1"
 description = "Chatbot de apoyo emocional y organizacion de tareas en WhatsApp (tesis ULS)"
 requires-python = ">=3.12"
 dependencies = [

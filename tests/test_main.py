@@ -244,3 +244,22 @@ def test_get_recordatorios_responde_cuantos_envio(client):
 
     assert r.status_code == 200
     assert r.json() == {"enviados": 0}
+
+
+# --- HU-15: GET /estadisticas -----------------------------------------------
+
+
+def test_estadisticas_devuelve_solo_conteos(client):
+    r = client.get("/estadisticas")
+
+    assert r.status_code == 200
+    datos = r.json()
+    assert set(datos) >= {"usuarios", "mensajes", "agenda", "crisis", "por_semana"}
+
+
+def test_con_clave_configurada_las_estadisticas_la_piden(client, config):
+    config.estadisticas_clave = "clave-de-prueba"
+
+    assert client.get("/estadisticas").status_code == 403
+    assert client.get("/estadisticas?clave=otra").status_code == 403
+    assert client.get("/estadisticas?clave=clave-de-prueba").status_code == 200
