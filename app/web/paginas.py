@@ -77,8 +77,6 @@ _SCRIPT_ESCENA = """
 <script>
 (function () {
   var escena = document.querySelector('[data-escena]');
-  // Cambiar de pose y de frase es contenido, no movimiento: corre siempre.
-  // Con movimiento reducido solo se apaga el fundido (ver estilos.py).
   if (!escena) return;
   var poses = escena.querySelectorAll('.poses .robot');
   var globo = escena.querySelector('.globo');

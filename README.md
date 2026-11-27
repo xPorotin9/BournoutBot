@@ -54,7 +54,7 @@ Todo cambio en el calendario espera un *sí* antes de hacerse.
 | `/admin` | Investigador, con usuario y contraseña | Dashboard de uso (HU-15) |
 | `/admin/estadisticas.csv` y `.json` | Investigador | Los mismos conteos, para Excel o análisis |
 
-Todas tienen modo oscuro y respetan *reducir movimiento*. Una dirección que no
+Todas tienen modo oscuro y animaciones suaves. Una dirección que no
 existe muestra una página amable en vez de un error.
 
 ### Panel del investigador (HU-15)

@@ -5,7 +5,8 @@ elegidos a mano (no una inversion automatica), cada uno con contraste
 suficiente sobre su fondo. Los graficos usan azul, naranja y verde, que se
 distinguen tambien con daltonismo, y siempre llevan el numero escrito al lado.
 
-Las animaciones se apagan con `prefers-reduced-motion`.
+Las animaciones se ven igual en todos los equipos, sin depender de la
+configuracion de movimiento del sistema operativo.
 """
 
 CSS = """
@@ -175,18 +176,6 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
 .politica h1 { font-size: 34px; } .politica h2 { font-size: 22px; margin-top: 28px; }
 .politica p, .politica ul { margin-top: 10px; color: var(--texto-2); } .politica li { margin-top: 6px; }
 @keyframes crecer-h { from { transform: scaleX(0); } to { transform: scaleX(1); } }
-
-/* Con "reducir movimiento" se quitan los efectos bruscos (saltos, barras que
-   crecen, el saludo) y la mascota sigue viva pero mas calmada: levita menos,
-   parpadea, late y cambia de pose con un fundido sin rebote. */
-@media (prefers-reduced-motion: reduce) {
-  .salta, .r-saludo, .r-campana, .r-pulgar, .r-barra, .barra-h, .barra-v, .segmentos > div, .boton { animation: none !important; transition: none !important; }
-  .r-check { animation: none; stroke-dashoffset: 0; }
-  .escena .poses { animation-name: levitar-suave; animation-duration: 5s; }
-  .escena .sombra-piso { animation-duration: 5s; }
-  .escena .poses .robot { transform: none; transition: opacity .8s ease; }
-  @keyframes levitar-suave { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
-}
 """
 
 FUENTES = (

@@ -32,7 +32,7 @@ def test_el_inicio_cambia_de_pose_y_de_frase():
     for pose, _frase in paginas.ESCENA:
         assert f"pose-{pose}" in html
     assert "¿Quieres que anote algo en tu calendario?" in html
-    assert "prefers-reduced-motion" in html
+    assert "setInterval" in html
 
 
 def test_el_inicio_no_enlaza_las_estadisticas():
