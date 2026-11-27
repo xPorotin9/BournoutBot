@@ -1,0 +1,51 @@
+# Despliegue en Render (plan gratuito). Render lee este archivo al crear el
+# servicio con "New > Blueprint" y vuelve a desplegar en cada push a main.
+#
+# Las variables marcadas con sync: false son secretas o dependen de la URL
+# final: Render las pide en su panel y nunca se guardan en el repositorio.
+services:
+  - type: web
+    name: bournoutbot
+    runtime: python
+    plan: free
+    region: virginia
+    branch: main
+    buildCommand: pip install -e ".[postgres]"
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /salud
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"
+      - key: ZONA_HORARIA
+        value: America/Lima
+      - key: HISTORY_TURNS
+        value: "8"
+      - key: LLM_BASE_URL
+        value: https://api.groq.com/openai/v1
+      - key: LLM_MODEL
+        value: openai/gpt-oss-120b
+      - key: LLM_TIMEOUT
+        value: "20"
+      - key: LLM_API_KEY
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: WHATSAPP_TOKEN
+        sync: false
+      - key: WHATSAPP_PHONE_ID
+        sync: false
+      - key: WHATSAPP_VERIFY_TOKEN
+        sync: false
+      - key: PRIVACY_SALT
+        sync: false
+      - key: TOKEN_SECRET
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: GOOGLE_REDIRECT_URI
+        sync: false
+      - key: CONTACTO_PSICOLOGIA_UNIV
+        sync: false
