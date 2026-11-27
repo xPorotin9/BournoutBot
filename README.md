@@ -129,6 +129,14 @@ Hay que instalar el driver: `pip install -e ".[postgres]"`.
 Se usa el *pooler* y no la conexión directa porque la directa de Supabase es
 solo IPv6 salvo que se pague el add-on de IPv4.
 
+Al arrancar sobre PostgreSQL, el bot activa *Row Level Security* en todas sus
+tablas. Supabase publica las tablas del esquema `public` por su API REST; con
+RLS activo y sin políticas, esa API no puede leer nada, y el bot, que se
+conecta como dueño de las tablas, sigue funcionando igual.
+
+Si la contraseña tiene caracteres como `@`, `:` o `/`, hay que escribirlos
+codificados en la URL (`@` es `%40`).
+
 ### WhatsApp Cloud API
 
 ```

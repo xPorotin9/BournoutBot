@@ -26,6 +26,8 @@ def make_engine(url: str) -> Engine:
     engine = create_engine(url, **opciones)
     Base.metadata.create_all(engine)
     _agregar_columnas_nuevas(engine)
+    if engine.dialect.name == "postgresql":
+        _activar_rls(engine)
     return engine
 
 
@@ -47,3 +49,20 @@ def _agregar_columnas_nuevas(engine: Engine) -> None:
 
 def make_session_factory(engine: Engine) -> sessionmaker[Session]:
     return sessionmaker(bind=engine, expire_on_commit=False)
+
+
+def sentencias_rls(tablas: list[str]) -> list[str]:
+    return [f"ALTER TABLE {tabla} ENABLE ROW LEVEL SECURITY" for tabla in tablas]
+
+
+def _activar_rls(engine: Engine) -> None:
+    """Cierra la API publica de Supabase sobre las tablas del bot (RNF-0003).
+
+    Supabase expone cada tabla del esquema public por su API REST. Con RLS
+    activo y sin ninguna politica, esa API no puede leer ni escribir nada. El
+    bot se conecta como duenio de las tablas, asi que RLS no lo afecta.
+    Activarlo dos veces no tiene efecto, por eso corre en cada arranque.
+    """
+    with engine.begin() as conexion:
+        for sentencia in sentencias_rls(sorted(Base.metadata.tables)):
+            conexion.execute(text(sentencia))

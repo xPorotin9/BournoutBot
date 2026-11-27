@@ -2,6 +2,7 @@
 
 from sqlalchemy import create_engine, inspect, text
 
+from app.storage import db
 from app.storage.db import make_engine
 
 
@@ -22,4 +23,31 @@ def test_una_base_vieja_de_tareas_recibe_la_columna_hora_fin(tmp_path):
 
     columnas = {c["name"] for c in inspect(engine).get_columns("tasks")}
     assert "hora_fin" in columnas
+    engine.dispose()
+
+
+def test_en_postgres_cada_tabla_queda_con_row_level_security():
+    """Supabase publica las tablas por su API REST; con RLS activo y sin
+    politicas, esa API no puede leer nada. El bot entra como duenio y no se
+    ve afectado."""
+    sentencias = db.sentencias_rls(["users", "messages"])
+
+    assert sentencias == [
+        "ALTER TABLE users ENABLE ROW LEVEL SECURITY",
+        "ALTER TABLE messages ENABLE ROW LEVEL SECURITY",
+    ]
+
+
+def test_el_rls_cubre_todas_las_tablas_del_modelo():
+    from app.storage.models import Base
+
+    tablas = set(Base.metadata.tables)
+
+    assert {"users", "messages", "crisis_events", "google_credentials", "tasks"} <= tablas
+    assert len(db.sentencias_rls(sorted(tablas))) == len(tablas)
+
+
+def test_en_sqlite_no_se_intenta_activar_rls(tmp_path):
+    # SQLite no tiene RLS: si se intentara, make_engine fallaria aqui.
+    engine = make_engine(f"sqlite:///{tmp_path / 'nueva.db'}")
     engine.dispose()
