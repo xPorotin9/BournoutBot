@@ -112,3 +112,38 @@ async def test_sin_fallos_no_hay_reintento():
 
     assert r.hubo_reintento is False
     assert len(llm.calls) == 1
+
+
+# --- fuera de alcance (HU-14) ------------------------------------------------
+
+
+async def test_el_clasificador_tambien_dice_si_esta_fuera_de_alcance():
+    llm = FakeLLM(['{"emocion": "neutro", "confianza": 0.7, "fuera_de_alcance": true}'])
+
+    r = await clasificar("explícame las derivadas", llm)
+
+    assert r.fuera_de_alcance is True
+
+
+@pytest.mark.parametrize(
+    "respuesta",
+    [
+        '{"emocion": "estres", "confianza": 0.9}',
+        '{"emocion": "estres", "confianza": 0.9, "fuera_de_alcance": "si"}',
+        '{"emocion": "estres", "confianza": 0.9, "fuera_de_alcance": false}',
+        "esto no es json",
+    ],
+)
+async def test_ante_la_duda_no_esta_fuera_de_alcance(respuesta):
+    """Equivocarse hacia lo emocional es barato; hacia el otro lado, no."""
+    llm = FakeLLM([respuesta])
+
+    r = await clasificar("algo", llm)
+
+    assert r.fuera_de_alcance is False
+
+
+def test_el_prompt_del_clasificador_pide_el_campo_fuera_de_alcance():
+    from app.emotional import prompts
+
+    assert "fuera_de_alcance" in prompts.CLASIFICADOR_SYSTEM

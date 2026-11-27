@@ -221,3 +221,60 @@ async def test_dos_mensajes_seguidos_comparten_el_mismo_usuario(session, config)
 
     u = repo.get_or_create_user(session, WA_HASH)
     assert len(repo.get_recent_history(session, u.id, 50)) == 4
+
+
+# --- fuera de alcance con el LLM (HU-14) ---------------------------------------
+
+
+@pytest.mark.parametrize(
+    "texto",
+    [
+        "me podrías explicar cómo se saca una derivada",
+        "cuál es la capital de Australia",
+        "pásame una receta de pizza casera",
+    ],
+)
+async def test_lo_que_la_lista_no_atrapa_lo_detecta_el_clasificador(session, config, texto):
+    """La lista de frases es el filtro rapido; el LLM cubre todo lo demas, en la
+    misma llamada que ya clasifica la emocion (sin costo extra)."""
+    _usuario_con_consentimiento(session)
+    llm = FakeLLM(
+        ['{"crisis": false}', '{"emocion": "neutro", "confianza": 0.8, "fuera_de_alcance": true}']
+    )
+
+    r = await router.procesar_mensaje(session, WA_HASH, texto, llm, config)
+
+    assert r.texto == FUERA_DE_ALCANCE
+    assert r.fuera_de_alcance is True
+    assert len(llm.calls) == 2  # crisis + clasificador; no se genera respuesta empatica
+
+
+async def test_un_pedido_fuera_de_alcance_no_se_guarda_en_el_historial(session, config):
+    u = _usuario_con_consentimiento(session)
+    llm = FakeLLM(
+        ['{"crisis": false}', '{"emocion": "neutro", "confianza": 0.8, "fuera_de_alcance": true}']
+    )
+
+    await router.procesar_mensaje(session, WA_HASH, "explícame las derivadas", llm, config)
+
+    assert repo.get_recent_history(session, u.id, 10) == []
+
+
+async def test_un_desahogo_sobre_un_curso_sigue_siendo_emocional(session, config):
+    """Si el modelo dice que no esta fuera de alcance, se responde con empatia."""
+    _usuario_con_consentimiento(session)
+    llm = FakeLLM(
+        [
+            '{"crisis": false}',
+            '{"emocion": "frustracion", "confianza": 0.9, "fuera_de_alcance": false}',
+            "Que frustrante cuando no sale.",
+        ]
+    )
+
+    r = await router.procesar_mensaje(
+        session, WA_HASH, "no me sale el ejercicio de cálculo y ya me harté", llm, config
+    )
+
+    assert r.fuera_de_alcance is False
+    assert r.emocion == "frustracion"
+    assert r.texto == "Que frustrante cuando no sale."

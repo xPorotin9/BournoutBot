@@ -3,9 +3,10 @@
     mensaje
       |- onboarding           consentimiento antes que nada (HU-17/16/03)
       |- crisis               SIEMPRE antes del resto (HU-07)
-      |- fuera de alcance     repliegue provisional (HU-14, definitivo en Sprint 4)
+      |- fuera de alcance     lista de frases obvias, sin llamar al LLM (HU-14)
       |- tareas               extraer, confirmar y agendar (HU-08, HU-09, HU-10)
-      |- clasificador         estado emocional (HU-04)
+      |- clasificador         estado emocional (HU-04) y, en la misma llamada,
+      |                       si el pedido esta fuera de alcance (HU-14)
       |- responder            respuesta empatica con historial (HU-05, HU-06)
 
 Dos decisiones de privacidad que conviene tener a la vista:
@@ -100,6 +101,11 @@ async def procesar_mensaje(
             return RespuestaChat(texto=respuesta_tarea, es_tarea=True)
 
     clasificacion = await clasificar(texto, llm)
+    if clasificacion.fuera_de_alcance:
+        # Igual que con la lista: no es conversacion, no va al historial.
+        return RespuestaChat(
+            texto=FUERA_DE_ALCANCE, emocion=clasificacion.emocion, fuera_de_alcance=True
+        )
     repo.save_message(session, user.id, "user", texto, emocion=clasificacion.emocion)
 
     respuesta = await responder(

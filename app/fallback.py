@@ -1,11 +1,11 @@
 """Mensajes de repliegue: lo que se responde cuando no aplica ningun modulo.
 
-El detector de "fuera de alcance" de este archivo es PROVISIONAL. Es una lista
-de frases obvias, suficiente para el Sprint 2, donde todavia no existe el
-modulo de tareas. En el Sprint 4, con HU-14 ya en el backlog, esto se
-reemplaza por una clasificacion de intencion hecha con el LLM, que es la unica
-forma de distinguir bien entre "quiero organizar mis tareas", "necesito
-hablar" y "hazme la tarea".
+El detector de "fuera de alcance" (HU-14) trabaja en dos capas:
+
+1. Esta lista de frases obvias, que no gasta una llamada al LLM.
+2. El clasificador emocional, que en la misma llamada en la que detecta la
+   emocion dice si el pedido esta fuera de alcance. Ahi caen las frases que
+   la lista no anticipa ("me explicas las derivadas").
 
 La lista se mantiene corta a proposito: equivocarse hacia el lado de tratar el
 mensaje como emocional es barato, y equivocarse hacia el otro lado significa
