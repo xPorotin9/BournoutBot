@@ -26,8 +26,9 @@ class WhatsAppFalso:
     def __init__(self):
         self.enviados: list[tuple[str, str]] = []
 
-    async def send_text(self, to: str, texto: str) -> None:
+    async def send_text(self, to: str, texto: str) -> bool:
         self.enviados.append((to, texto))
+        return True
 
 
 @pytest.fixture()
@@ -200,3 +201,46 @@ def test_sin_contacto_configurado_la_politica_indica_pedirlo_por_el_chat(client,
     r = client.get("/privacidad")
 
     assert "escribiéndole al chatbot" in r.text
+
+
+# --- HU-13: numero cifrado y GET /recordatorios -------------------------------
+
+
+def _usuarios(client):
+    from app.storage.models import User
+
+    factory = app.dependency_overrides[deps.get_session_factory]()
+    with factory() as session:
+        return session.query(User).all()
+
+
+def test_antes_del_consentimiento_no_se_guarda_el_numero(client):
+    client.post("/webhook", json=PAYLOAD_TEXTO)
+
+    assert all(u.wa_cifrado is None for u in _usuarios(client))
+
+
+def test_despues_del_consentimiento_el_numero_se_guarda_cifrado(client, config, llm):
+    from app.calendar import seguridad
+    from app.privacy import hash_wa_number
+    from app.storage import repo
+
+    factory = app.dependency_overrides[deps.get_session_factory]()
+    with factory() as session:
+        u = repo.get_or_create_user(session, hash_wa_number("51987654321", config.privacy_salt))
+        repo.registrar_consentimiento(session, u.id)
+    llm.queue('{"crisis": false}', '{"emocion": "estres", "confianza": 0.9}', "Te leo.")
+
+    client.post("/webhook", json=PAYLOAD_TEXTO)
+
+    (u,) = _usuarios(client)
+    assert u.wa_cifrado is not None
+    assert "51987654321" not in u.wa_cifrado
+    assert seguridad.descifrar(u.wa_cifrado, config.token_secret) == "51987654321"
+
+
+def test_get_recordatorios_responde_cuantos_envio(client):
+    r = client.get("/recordatorios")
+
+    assert r.status_code == 200
+    assert r.json() == {"enviados": 0}

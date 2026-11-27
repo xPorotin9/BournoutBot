@@ -27,11 +27,32 @@ docs/
 |---|---|---|
 | 1 | Arquitectura y webhook | webhook implementado en el Sprint 2 |
 | 2 | Módulo de apoyo emocional | **completo** — fases 0 a 8 |
-| 3 | Extracción de tareas y Google Calendar | **en curso** — HU-08, HU-09 y HU-10 listas; faltan HU-11 y HU-12 |
-| 4 | Integración de los tres módulos, recordatorios | pendiente |
+| 3 | Extracción de tareas y Google Calendar | **completo** — HU-08 a HU-12 |
+| 4 | Integración de los tres módulos, recordatorios | **en curso** — HU-13 lista; faltan HU-14 y HU-15 |
 
-Historias cerradas: HU-01, HU-02, HU-03, HU-04, HU-05, HU-06, HU-07, HU-16, HU-17.
+Historias cerradas: HU-01 a HU-13, HU-16, HU-17.
 Casos de prueba PU-01 a PU-14 cubiertos.
+
+Lo que el bot hace hoy por WhatsApp:
+
+- Acompañamiento emocional con memoria de la conversación y protocolo de crisis.
+- Agendar en Google Calendar: *«mañana estudio de 9 hasta mediodía»*.
+- Modificar lo agendado: *«pasa el parcial a las 5»*.
+- Cancelar lo agendado: *«ya no tengo la reunión del jueves»*.
+- Recordar cada compromiso una hora antes (los de todo el día, esa mañana).
+
+Todo cambio en el calendario espera un *sí* antes de hacerse.
+
+## Despliegue
+
+| Pieza | Dónde |
+|---|---|
+| Bot | Render, plan gratuito (`render.yaml`); se actualiza solo en cada push a `main` |
+| Base de datos | Supabase (PostgreSQL), con *Row Level Security* en todas las tablas |
+| WhatsApp | Cloud API de Meta, con token permanente de un usuario del sistema |
+| Recordatorios | cron-job.org llama a `GET /recordatorios` cada 10 minutos; esa visita también evita que Render duerma el servidor |
+
+Las variables secretas se cargan en el panel de Render, nunca en el repositorio.
 
 ## Puesta en marcha
 
@@ -181,19 +202,30 @@ mensaje de WhatsApp
       |- onboarding    HU-17 -> HU-16 -> HU-03; sin consentimiento no se guarda nada
       |- crisis        HU-07; filtro local primero, LLM después
       |- fuera de alcance   provisional, HU-14 lo cierra en el Sprint 4
+      |- tareas        HU-08 a HU-12: crear, modificar o cancelar, siempre con un "sí"
       |- clasificador  HU-04
       |- responder     HU-05, HU-06; usa los últimos N mensajes
       |
   app/whatsapp/client.py     envía la respuesta
+
+GET /recordatorios (cron-job.org, cada 10 min)
+      |
+  app/tasks/recordatorios.py   HU-13: avisa lo que empieza en la próxima hora
 ```
 
 ## Privacidad (RNF-0003, Ley N.º 29733)
 
-- El número de WhatsApp nunca se guarda en claro: se guarda su hash con salt.
+- El número de WhatsApp nunca se guarda en claro. Para identificar al usuario se
+  usa su hash con salt; para poder enviarle recordatorios se guarda además
+  cifrado con `TOKEN_SECRET`, y solo después del consentimiento.
 - De un episodio de crisis se registra usuario, fecha y tipo de señal. Nunca el
   texto del mensaje, ni en `crisis_events` ni en `messages`.
 - Antes del consentimiento no se archiva ningún mensaje.
 - En los logs los usuarios aparecen por hash recortado.
+
+Un límite de WhatsApp a tener en cuenta: el bot solo puede escribir primero
+dentro de las 24 horas desde el último mensaje de la persona. Un recordatorio
+fuera de esa ventana no sale (haría falta una plantilla aprobada por Meta).
 
 ## Pendiente antes del piloto
 

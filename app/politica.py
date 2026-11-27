@@ -38,13 +38,17 @@ aceptas, no se guarda ningún mensaje.</p>
 
 <h2>Qué datos se guardan</h2>
 <ul>
-  <li><strong>Tu número de WhatsApp, convertido en un código.</strong> El número no
-      se guarda tal cual: se transforma en un código del que no se puede recuperar.</li>
+  <li><strong>Tu número de WhatsApp, convertido en un código.</strong> Para
+      identificarte se usa un código del que no se puede recuperar el número.
+      Además, el número se guarda cifrado, solo para poder enviarte recordatorios
+      de lo que agendes.</li>
   <li><strong>Los mensajes de la conversación</strong>, para que el chatbot recuerde
       de qué hablaron.</li>
-  <li><strong>Las tareas que pidas agendar</strong>: título, fecha y hora.</li>
+  <li><strong>Las tareas que pidas agendar</strong>: título, fecha y hora, y si ya
+      te enviamos su recordatorio.</li>
   <li><strong>El permiso de Google Calendar</strong>, si decides vincularlo. Se guarda
-      cifrado y solo permite crear eventos en tu calendario.</li>
+      cifrado y solo permite crear, cambiar y borrar los eventos que agendes con el
+      chatbot.</li>
   <li><strong>Episodios de crisis</strong>: si el chatbot detecta una señal de riesgo,
       registra la fecha y el tipo de señal, nunca el texto de tu mensaje.</li>
 </ul>

@@ -100,3 +100,17 @@ def no_encontrada(agenda: list[tuple[str, date, time | None, time | None]]) -> s
         f"{lineas}\n\n"
         "Dime cuál quieres cambiar o cancelar."
     )
+
+
+# --- Recordatorios (HU-13) ------------------------------------------------------
+
+
+def recordatorio(
+    titulo: str, fecha: date, hora: time | None, hora_fin: time | None, ahora: datetime
+) -> str:
+    if hora is None:
+        return f"📌 Hoy tienes: *{titulo}*. ¡Tú puedes! 💪"
+    faltan = int((datetime.combine(fecha, hora) - ahora).total_seconds() // 60)
+    cuando = "hoy" if fecha == ahora.date() else "mañana"
+    rango = f"{hora:%H:%M} a {hora_fin:%H:%M}" if hora_fin else f"{hora:%H:%M}"
+    return f"⏰ En {faltan} min: *{titulo}*\n{cuando.capitalize()} · {rango}\n\n¡Éxitos! 💪"

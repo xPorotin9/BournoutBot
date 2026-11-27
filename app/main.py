@@ -3,6 +3,10 @@
     GET  /webhook   verificacion que hace Meta al configurar la URL
     POST /webhook   mensajes entrantes
 
+Recordatorios (HU-13), llamado por cron-job.org cada 10 minutos:
+
+    GET  /recordatorios           avisa de lo que empieza en la proxima hora
+
 Vinculacion con Google Calendar (HU-10):
 
     GET  /oauth/google/start      el enlace que el bot manda por WhatsApp
@@ -22,7 +26,9 @@ y reintenta si no la recibe; generar una respuesta empatica toma mas que eso.
 
 import logging
 from contextlib import asynccontextmanager
+from datetime import datetime
 from typing import Annotated
+from zoneinfo import ZoneInfo
 
 from fastapi import BackgroundTasks, Depends, FastAPI, Query, Request
 from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
@@ -39,6 +45,8 @@ from app.politica import pagina as pagina_de_privacidad
 from app.privacy import hash_wa_number
 from app.router import procesar_mensaje
 from app.storage import repo
+from app.storage.models import EstadoOnboarding
+from app.tasks import recordatorios
 from app.whatsapp.client import WhatsAppClient
 from app.whatsapp.dedup import MemoriaDeMensajes
 from app.whatsapp.payloads import MensajeEntrante, extraer_mensajes
@@ -134,6 +142,7 @@ async def atender(
             respuesta = await procesar_mensaje(
                 session, wa_hash, mensaje.texto, llm, settings, calendar=calendar
             )
+            _guardar_numero_si_acepto(session, wa_hash, mensaje.wa_id, settings)
     except Exception:
         # En el log va el hash recortado, nunca el numero (RNF-0003).
         logger.exception("fallo al atender el mensaje del usuario %s", wa_hash[:8])
@@ -141,6 +150,37 @@ async def atender(
         return
 
     await wa.send_text(mensaje.wa_id, respuesta.texto)
+
+
+def _guardar_numero_si_acepto(
+    session: Session, wa_hash: str, numero: str, settings: Settings
+) -> None:
+    """Para poder escribirle primero (HU-13). Solo con consentimiento y cifrado."""
+    user = repo.get_or_create_user(session, wa_hash)
+    if user.estado_onboarding == EstadoOnboarding.ACEPTADO and user.wa_cifrado is None:
+        repo.guardar_numero_cifrado(
+            session, user.id, seguridad.cifrar(numero, settings.token_secret)
+        )
+
+
+# --- Recordatorios (HU-13) ------------------------------------------------------
+
+
+@app.get("/recordatorios")
+async def enviar_recordatorios(
+    settings: SettingsDep, factory: FactoryDep, wa: WhatsAppDep
+) -> dict[str, int]:
+    """Lo llama cron-job.org cada 10 minutos.
+
+    No necesita clave: solo envia lo que ya corresponde y cada compromiso una
+    sola vez, asi que llamarlo de mas no repite ni adelanta nada.
+    """
+    ahora = datetime.now(ZoneInfo(settings.zona_horaria)).replace(tzinfo=None)
+    with factory() as session:
+        enviados = await recordatorios.enviar_pendientes(session, wa, settings, ahora)
+    if enviados:
+        logger.info("recordatorios enviados: %s", enviados)
+    return {"enviados": enviados}
 
 
 # --- Vinculacion con Google Calendar ----------------------------------------

@@ -36,9 +36,10 @@ class WhatsAppClient:
             self._http = httpx.AsyncClient(timeout=self._timeout)
         return self._http
 
-    async def send_text(self, to: str, texto: str) -> None:
+    async def send_text(self, to: str, texto: str) -> bool:
+        """True si Meta acepto el mensaje. Nunca lanza excepciones."""
         if not texto or not texto.strip():
-            return
+            return False
 
         try:
             respuesta = await self.http.post(
@@ -57,12 +58,14 @@ class WhatsAppClient:
             )
         except httpx.HTTPError as exc:
             logger.warning("no se pudo enviar el mensaje por WhatsApp: %s", exc)
-            return
+            return False
 
         if respuesta.status_code >= 400:
             logger.warning(
                 "WhatsApp rechazo el envio (%s): %s", respuesta.status_code, respuesta.text
             )
+            return False
+        return True
 
     async def aclose(self) -> None:
         if self._http is not None:

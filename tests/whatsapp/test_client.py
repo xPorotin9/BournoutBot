@@ -64,3 +64,16 @@ async def test_no_gasta_una_llamada_en_un_texto_vacio(texto):
     await wa.send_text("51987654321", texto)
 
     http.post.assert_not_called()
+
+
+async def test_avisa_si_el_envio_funciono():
+    """Los recordatorios necesitan saberlo para no marcar como enviado lo que fallo."""
+    wa, _ = _cliente_con_http(respuesta_status=200)
+    assert await wa.send_text("51987654321", "hola") is True
+
+    wa, _ = _cliente_con_http(respuesta_status=400)
+    assert await wa.send_text("51987654321", "hola") is False
+
+    wa, http = _cliente_con_http()
+    http.post = AsyncMock(side_effect=httpx.ConnectError("sin red"))
+    assert await wa.send_text("51987654321", "hola") is False

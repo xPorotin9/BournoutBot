@@ -49,6 +49,8 @@ class Settings(BaseSettings):
     zona_horaria: str = "America/Lima"
     # Minutos que una tarea espera el "si" antes de darse por abandonada.
     minutos_para_confirmar: int = 30
+    # Con cuanta anticipacion se avisa de un compromiso (HU-13).
+    minutos_anticipacion_recordatorio: int = 60
 
     @property
     def calendario_configurado(self) -> bool:

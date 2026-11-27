@@ -23,7 +23,8 @@ PRESENTACION = (
 PRIVACIDAD = (
     "Antes de empezar, te cuento cómo manejo tus datos:\n\n"
     "• Guardo lo que conversamos para acordarme de qué hablamos contigo.\n"
-    "• Tu número no se guarda tal cual: se convierte en un código y así queda.\n"
+    "• Tu número se convierte en un código. Además se guarda cifrado, solo para "
+    "poder mandarte recordatorios de lo que agendes.\n"
     "• Nadie de la universidad va a leer tus conversaciones.\n"
     "• Para la tesis solo se usan conteos (cuántos mensajes, cuántas tareas), "
     "nunca lo que escribiste.\n"
