@@ -88,10 +88,14 @@ _SCRIPT_ESCENA = """
     poses[i].classList.remove('activa');
     i = (i + 1) % poses.length;
     poses[i].classList.add('activa');
-    globo.innerHTML = '';
-    var s = document.createElement('span');
-    s.textContent = frases[i];
-    globo.appendChild(s);
+    globo.classList.add('cambia');
+    setTimeout(function () {
+      globo.innerHTML = '';
+      var s = document.createElement('span');
+      s.textContent = frases[i];
+      globo.appendChild(s);
+      globo.classList.remove('cambia');
+    }, 180);
   }, 4500);
 })();
 </script>
@@ -118,7 +122,8 @@ def inicio(enlace_whatsapp: str | None, contacto_psicologia: str) -> str:
     </div>
     <div style="flex:1 1 340px" class="escena" data-escena data-frases="{frases}">
       <p class="globo" aria-live="polite"><span>{escape(ESCENA[0][1])}</span></p>
-      <div class="poses flota" role="img" aria-label="Robot amigable con un corazón en el pecho">{poses}</div>
+      <div class="poses" role="img" aria-label="Robot amigable con un corazón en el pecho">{poses}</div>
+      <div class="sombra-piso" aria-hidden="true"></div>
     </div>
   </section>
 

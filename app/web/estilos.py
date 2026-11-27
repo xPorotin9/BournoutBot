@@ -109,12 +109,30 @@ p { margin: 0; }
 
 /* ---------- robot que cambia de pose (inicio) ---------- */
 .escena { position: relative; width: 380px; max-width: 100%; margin: 0 auto; }
-.escena .poses { position: relative; aspect-ratio: 1; }
-.escena .poses .robot { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .5s ease; }
-.escena .poses .robot.activa { opacity: 1; }
+/* Levita: sube y baja despacio con un leve balanceo; la sombra del piso se
+   achica cuando sube y crece cuando baja, asi se nota que flota. */
+.escena .poses { position: relative; aspect-ratio: 1; animation: levitar 3.8s ease-in-out infinite; will-change: transform; }
+.escena .r-sombra { display: none; }
+.escena .sombra-piso { width: 52%; height: 14px; margin: -18px auto 0; border-radius: 50%; background: var(--r-sombra);
+  animation: sombra-piso 3.8s ease-in-out infinite; }
+/* Cambio de pose: la que sale se desvanece hacia abajo; la que entra aparece
+   con un rebote elastico. */
+.escena .poses .robot { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0;
+  transform: translateY(14px) scale(.92); transform-origin: 50% 90%;
+  transition: opacity .55s ease, transform .8s cubic-bezier(.34, 1.56, .64, 1); }
+.escena .poses .robot.activa { opacity: 1; transform: none; }
 .globo { position: relative; background: var(--tarjeta); color: var(--texto); border-radius: 20px 20px 20px 6px; padding: 14px 18px;
-  box-shadow: var(--sombra); font-weight: 600; min-height: 56px; max-width: 320px; margin: 0 auto 8px; }
-.globo span { display: block; animation: aparecer .4s ease-out; }
+  box-shadow: var(--sombra); font-weight: 600; min-height: 56px; max-width: 320px; margin: 0 auto 8px;
+  transition: transform .5s cubic-bezier(.34, 1.56, .64, 1); }
+.globo.cambia { transform: scale(.96); }
+.globo span { display: block; animation: aparecer .55s cubic-bezier(.22, 1, .36, 1); }
+@keyframes levitar {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  25% { transform: translateY(-6px) rotate(-1.2deg); }
+  50% { transform: translateY(-12px) rotate(0deg); }
+  75% { transform: translateY(-6px) rotate(1.2deg); }
+}
+@keyframes sombra-piso { 0%, 100% { transform: scaleX(1); opacity: 1; } 50% { transform: scaleX(.78); opacity: .6; } }
 
 /* ---------- tarjeta centrada (vinculado, errores, login) ---------- */
 .centrado { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 40px 20px; }
@@ -158,9 +176,16 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
 .politica p, .politica ul { margin-top: 10px; color: var(--texto-2); } .politica li { margin-top: 6px; }
 @keyframes crecer-h { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 
+/* Con "reducir movimiento" se quitan los efectos bruscos (saltos, barras que
+   crecen, el saludo) y la mascota sigue viva pero mas calmada: levita menos,
+   parpadea, late y cambia de pose con un fundido sin rebote. */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation: none !important; transition: none !important; }
-  .r-check { stroke-dashoffset: 0; }
+  .salta, .r-saludo, .r-campana, .r-pulgar, .r-barra, .barra-h, .barra-v, .segmentos > div, .boton { animation: none !important; transition: none !important; }
+  .r-check { animation: none; stroke-dashoffset: 0; }
+  .escena .poses { animation-name: levitar-suave; animation-duration: 5s; }
+  .escena .sombra-piso { animation-duration: 5s; }
+  .escena .poses .robot { transform: none; transition: opacity .8s ease; }
+  @keyframes levitar-suave { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
 }
 """
 
